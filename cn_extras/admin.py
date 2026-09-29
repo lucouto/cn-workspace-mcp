@@ -4,12 +4,14 @@ Run inside the container (same env as the server):
 
     uv run python -m cn_extras.admin check      # can we decrypt the store?
     uv run python -m cn_extras.admin list
+    uv run python -m cn_extras.admin usage [--days 30]
     uv run python -m cn_extras.admin purge someone@chemin-neuf.org [--dry-run] [--no-revoke]
 
 Purging deletes the user's stored Google tokens and the FastMCP mappings that
 point to them, and revokes the Google grant (unless --no-revoke). Their Claude
-connector then has to sign in again, which the allowlist decides. Nothing else
-is stored per user (stateless mode), so this is the whole of "delete my data".
+connector then has to sign in again, which the allowlist decides. It also
+deletes the user's usage counters (cn_extras/usage.py). Nothing else is stored
+per user (stateless mode), so this is the whole of "delete my data".
 
 Only the disk storage backend is supported (the production setup). The store
 is opened exactly like core/server.py does: same directory, same Fernet key
@@ -142,6 +144,29 @@ async def cmd_list(directory: Path) -> int:
     return 0
 
 
+def cmd_usage(days: int) -> int:
+    from cn_extras import usage
+
+    path = usage.usage_file()
+    if path is None:
+        print("Usage counting is off (neither CN_USAGE_FILE nor FASTMCP_HOME is set).")
+        return 2
+    rows = usage.summarize(usage.load(path), days)
+    print(f"Last {days} day(s), UTC. Counting since the first call after it was deployed.")
+    print("email\tcalls\terrors\tocr_pages\tactive_days\tlast_seen\ttools")
+    for email in sorted(rows, key=lambda e: (-rows[e]["calls"], e)):
+        r = rows[email]
+        tools = ", ".join(
+            f"{name} {n}" for name, n in sorted(r["tools"].items(), key=lambda kv: -kv[1])
+        )
+        print(
+            f"{email}\t{r['calls']}\t{r['errors']}\t{r['ocr_pages']}"
+            f"\t{r['active_days']}\t{r['last_seen']}\t{tools}"
+        )
+    print(f"-- {len(rows)} active user(s)")
+    return 0
+
+
 async def cmd_purge(directory: Path, email: str, dry_run: bool, revoke: bool) -> int:
     from cn_extras.auth_provider import revoke_google_grant
 
@@ -151,6 +176,13 @@ async def cmd_purge(directory: Path, email: str, dry_run: bool, revoke: bool) ->
     sessions, _ = await _sessions(directory)
     doomed = {key: ts for key, mail, ts in sessions if mail == target}
     if not doomed:
+        if not dry_run:
+            from cn_extras import usage
+
+            days = usage.purge(target)
+            if days:
+                print(f"No stored session for {target}; deleted usage counters ({days} day(s)).")
+                return 0
         print(f"No stored session for {target}.")
         return 1
 
@@ -180,6 +212,9 @@ async def cmd_purge(directory: Path, email: str, dry_run: bool, revoke: bool) ->
         await upstream.delete(key=key)
     for key in jti_keys:
         await mappings.delete(key=key)
+    from cn_extras import usage
+
+    usage.purge(target)
     print("Purged" + (" and revoked at Google." if revoke else " (grant not revoked)."))
     return 0
 
@@ -192,11 +227,16 @@ def main(argv: Optional[List[str]] = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="decrypt every entry (verifies key and directory)")
     sub.add_parser("list", help="list users with a stored session")
+    usage_cmd = sub.add_parser("usage", help="per-user tool calls and OCR pages per day")
+    usage_cmd.add_argument("--days", type=int, default=30)
     purge = sub.add_parser("purge", help="delete (and revoke) one user's stored tokens")
     purge.add_argument("email")
     purge.add_argument("--dry-run", action="store_true")
     purge.add_argument("--no-revoke", action="store_true")
     args = parser.parse_args(argv)
+
+    if args.command == "usage":
+        return cmd_usage(max(1, args.days))
 
     directory = args.dir or storage_directory()
     if not directory.is_dir():

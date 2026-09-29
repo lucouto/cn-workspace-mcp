@@ -123,3 +123,19 @@ def test_missing_directory(tmp_path, monkeypatch):
         "WORKSPACE_MCP_OAUTH_PROXY_DISK_DIRECTORY", str(tmp_path / "nope")
     )
     assert admin.main(["list"]) == 2
+
+
+def test_purge_also_deletes_usage_counters(store_dir, tmp_path, monkeypatch):
+    import cn_extras.auth_provider as ap
+    from cn_extras import usage
+
+    async def fake_revoke(tokens):
+        return None
+
+    monkeypatch.setattr(ap, "revoke_google_grant", fake_revoke)
+    monkeypatch.setenv("CN_USAGE_FILE", str(tmp_path / "usage.json"))
+    usage.record_call("a@chemin-neuf.org", "whoami", ok=True)
+    usage.record_call("b@wyd2027.org", "whoami", ok=True)
+    assert admin.main(["purge", "a@chemin-neuf.org"]) == 0
+    day = usage.load()[usage._today().isoformat()]
+    assert list(day) == ["b@wyd2027.org"]

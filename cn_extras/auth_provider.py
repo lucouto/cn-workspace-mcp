@@ -288,7 +288,7 @@ _registered = False
 
 
 def register_middleware() -> None:
-    """Add AllowlistMiddleware once. Added after upstream's AuthInfoMiddleware,
+    """Add AllowlistMiddleware (then UsageMiddleware) once. Added after upstream's AuthInfoMiddleware,
     so it runs inside it (FastMCP applies the first-added middleware outermost)."""
     global _registered
     if _registered:
@@ -296,4 +296,8 @@ def register_middleware() -> None:
     from core.server import server
 
     server.add_middleware(AllowlistMiddleware())
+    # After the allowlist, so it runs inside it: refused calls aren't counted.
+    from cn_extras.usage import UsageMiddleware
+
+    server.add_middleware(UsageMiddleware())
     _registered = True

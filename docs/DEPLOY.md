@@ -127,6 +127,7 @@ Test with one account per domain **before** announcing to the Team.
 ## 8. Operations
 
 - **Who is connected:** `docker exec <c> /app/.venv/bin/python -m cn_extras.admin list`
+- **Who uses it:** `docker exec <c> /app/.venv/bin/python -m cn_extras.admin usage [--days 30]` → per address: tool calls, errors, OCR pages, active days, last day seen, calls per tool. Stored in `/data/usage/usage.json` (counts only, no file names or content), kept `CN_USAGE_RETENTION_DAYS` (default 90) days; `purge` deletes a person's counts too. From the laptop: `ssh coolify-vm`, container name via `sudo docker ps --filter name=0yyaz9fot838pqbnensz9dbo`.
 - **Remove someone:** remove them from `CN_ALLOWED_*` → cut off on their next request; their refresh is refused and purged. For immediate deletion of their stored tokens: `... cn_extras.admin purge someone@domain` (add `--dry-run` first).
 - **Store sanity after changing secrets:** `... cn_extras.admin check`, which fails if the signing key no longer matches the stored sessions.
 - **Second Google account per person:** a second org connector `GWS mcp – 2nd account` (the first is `GWS mcp – 1st account` → `/mcp`) → `https://gws.mcp.cheminneuf.community/mcp?account=2` (Claude refuses a duplicate URL; the server ignores the query). Each connector holds its own sign-in; verified 2026-09-24 with whoami on chemin-neuf.org and cheminneuf.community. Documented in /guide and /admin §1a.

@@ -20,8 +20,9 @@
 - Ces traitements ont lieu **hors de l'Union européenne**, notamment aux États-Unis (serveur du connecteur, Anthropic), dans le cadre prévu par la politique générale de la Communauté.
 
 **Ce qui est conservé sur notre serveur.**
-- Uniquement vos jetons de connexion OAuth, chiffrés, sur un serveur de la Communauté hébergé chez Microsoft Azure aux États-Unis (région East US 2).
+- Vos jetons de connexion OAuth, chiffrés, sur un serveur de la Communauté hébergé chez Microsoft Azure aux États-Unis (région East US 2).
 - Aucun contenu d'e-mail ni de fichier n'y est enregistré : les fichiers sont lus en mémoire, le temps de la requête.
+- Un compteur d’utilisation, sur le même serveur : par jour et par adresse, le nombre d’appels à chaque outil, d’erreurs et de pages passées en reconnaissance de texte. Aucun nom de fichier, aucune recherche, aucun contenu. Il sert à suivre l’usage et les coûts, et il est effacé après 90 jours, ou sur demande avec vos jetons.
 - Les journaux techniques contiennent votre adresse, des identifiants de fichiers et des tailles, jamais de contenu ni d'objet de message.
 
 **Qui peut l'utiliser.** Uniquement les comptes Google Workspace des domaines de la Communauté (cheminneuf.community, chemin-neuf.org, wyd2027.org) et quelques adresses expressément autorisées.
@@ -53,8 +54,9 @@
 - This processing takes place **outside the European Union**, notably in the United States (the connector's server, Anthropic), within the framework of the Community's general policy.
 
 **What is stored on our server.**
-- Only your OAuth sign-in tokens, encrypted, on a Community server hosted on Microsoft Azure in the United States (East US 2 region).
+- Your OAuth sign-in tokens, encrypted, on a Community server hosted on Microsoft Azure in the United States (East US 2 region).
 - No e-mail or file content is stored there: files are read in memory for the duration of the request.
+- A usage counter, on the same server: per day and per address, the number of calls to each tool, of errors, and of pages sent to text recognition. No file names, no searches, no content. It is used to follow usage and costs, and is deleted after 90 days, or on request together with your tokens.
 - Technical logs contain your address, file IDs and sizes, never content or subjects.
 
 **Who can use it.** Only Google Workspace accounts of the Community's domains (cheminneuf.community, chemin-neuf.org, wyd2027.org) and a few explicitly allowed addresses.

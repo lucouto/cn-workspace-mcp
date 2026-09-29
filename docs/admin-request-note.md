@@ -13,7 +13,7 @@ Pour l'équipe Claude de la Communauté, nous mettons en place un connecteur qui
 - **Accès demandés :** `gmail.readonly` et `drive.readonly` (**lecture seule**), plus l'adresse e-mail et le profil. Aucune écriture, aucun envoi, aucune suppression.
 - **Niveau d'accès souhaité :** *Spécifique* à ces deux champs d'application (pas « Approuvée » sans restriction).
 - **Hébergement :** serveur de la Communauté (Coolify sur Microsoft Azure, région East US 2, États-Unis), code source maîtrisé par nous. Les contenus lus sont transmis à Claude (Anthropic, États-Unis) dans le cadre de l'abonnement Claude Team de la Communauté.
-- **Données conservées :** uniquement les jetons OAuth, chiffrés. Aucun contenu d'e-mail ou de fichier n'est enregistré ; les journaux ne contiennent ni contenu ni objet.
+- **Données conservées :** les jetons OAuth, chiffrés, et un compteur d'utilisation par jour (nombre d'appels par outil, sans nom de fichier ni contenu, effacé après 90 jours). Aucun contenu d'e-mail ou de fichier n'est enregistré ; les journaux ne contiennent ni contenu ni objet.
 - **Qui peut l'utiliser :** uniquement les comptes Google Workspace des domaines autorisés, et les adresses ajoutées explicitement. Les autres comptes sont refusés dès la connexion.
 - **Révocation :** chaque utilisateur peut la retirer (réglages Claude et https://myaccount.google.com/permissions) ; vous pouvez aussi bloquer l'application à tout moment depuis la même page de la console.
 

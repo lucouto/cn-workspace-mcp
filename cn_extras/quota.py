@@ -86,6 +86,9 @@ def settle(key: Tuple[str, str], reserved: int, actual: int) -> None:
             _used[(user, today)] = _used.get((user, today), 0) + actual
         user_total = _used.get((user, today), 0)
         all_total = sum(v for (_, d), v in _used.items() if d == today)
+    from cn_extras import usage
+
+    usage.record_ocr_pages(user, actual)
     logger.info(
         "[di-quota] user=%s pages=%d user_today=%d all_users_today=%d",
         user,

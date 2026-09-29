@@ -12,3 +12,6 @@ import pytest
 @pytest.fixture(autouse=True)
 def _allowlist_opt_out_for_upstream_tests(monkeypatch):
     monkeypatch.setenv("CN_ALLOWLIST_ENFORCE", "false")
+    # Usage counting is off unless a test points CN_USAGE_FILE somewhere.
+    monkeypatch.delenv("CN_USAGE_FILE", raising=False)
+    monkeypatch.delenv("FASTMCP_HOME", raising=False)
