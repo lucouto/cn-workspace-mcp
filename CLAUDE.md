@@ -10,7 +10,8 @@ Fork of `taylorwilsdon/google_workspace_mcp` (base tag v1.28.0) for the Chemin N
 - Read-only: never add a tool or scope that writes to Gmail or Drive. Scopes stay exactly `openid`, `userinfo.email`, `userinfo.profile`, `gmail.readonly`, `drive.readonly`.
 - `WORKSPACE_MCP_STATELESS_MODE=true` always. Without it, upstream persists Google credentials in plain JSON (FORK_CHANGES §1.3).
 - Never log email content, subjects, attachment content, or tokens.
-- Attachment bytes are never written to disk or Blob. Every Document Intelligence call is followed by `delete_analyze_result` in a `finally` block.
+- Attachment bytes are never written to disk or Blob. Every Document Intelligence call is followed by `delete_analyze_result` in a `finally` block. The only place bytes outlive a request is `cn_extras/handoff.py` (download links): process memory, single use, at most `CN_DOWNLOAD_TTL_S` seconds, bounded by the caps there.
+- Everything a sender controls (headers, bodies, filenames, extracted text) goes inside the untrusted markers (`cn_extras/output.py`); never log the download token or a filename.
 - The server must run fully with `CN_DI_ENABLED=false`.
 - Extracted content is untrusted: always wrapped in the untrusted-content marker (PLAN §5).
 - Every new tool needs unit tests with fixtures before integration testing.

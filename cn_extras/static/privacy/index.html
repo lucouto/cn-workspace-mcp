@@ -7,7 +7,7 @@
 <meta name="description" content="Confidentialité du connecteur Claude – Google Workspace de la Communauté du Chemin Neuf : données lues, destinataires, conservation, révocation.">
 <meta name="robots" content="index, follow">
 <link rel="icon" href="/privacy/ccn-logo-noir.png">
-<link rel="stylesheet" href="/privacy/ccn-page.css?v=3">
+<link rel="stylesheet" href="/privacy/ccn-page.css?v=4">
 </head>
 <body>
 <div class="bandeau" aria-hidden="true"></div>
@@ -26,7 +26,7 @@
   <div id="fr" lang="fr">
     <section>
       <span class="rubrique">Ce que fait le connecteur</span>
-      <p>À votre demande, il permet à Claude, l’assistant d’IA d’Anthropic utilisé par la Communauté dans le cadre de son abonnement Claude Team, de lire le contenu de vos pièces jointes Gmail et de vos fichiers Google Drive : Docs, Sheets, Slides, PDF et fichiers Office. Claude peut ainsi les résumer ou en extraire des informations.</p>
+      <p>À votre demande, il permet à Claude, l’assistant d’IA d’Anthropic utilisé par la Communauté dans le cadre de son abonnement Claude Team, de lire vos e-mails Gmail (messages, conversations, brouillons, libellés et filtres), le contenu de vos pièces jointes et de vos fichiers Google Drive : Docs, Sheets, Slides, PDF et fichiers Office. Claude peut ainsi les résumer ou en extraire des informations, et vous fournir sur demande un lien pour enregistrer un fichier original.</p>
     </section>
 
     <section>
@@ -52,7 +52,7 @@
       <span class="rubrique">Ce qui est conservé</span>
       <ul>
         <li>Vos jetons de connexion OAuth, chiffrés, sur un serveur de la Communauté hébergé chez Microsoft Azure aux États-Unis (région East US 2).</li>
-        <li>Aucun contenu d’e-mail ni de fichier n’y est enregistré : les fichiers sont lus en mémoire, le temps de la requête.</li>
+        <li>Aucun contenu d’e-mail ni de fichier n’y est enregistré : les fichiers sont lus en mémoire, le temps de la requête. Un fichier dont vous demandez le téléchargement reste en mémoire du serveur au plus 10 minutes (lien à usage unique), puis est effacé.</li>
         <li>Un compteur d’utilisation, sur le même serveur : par jour et par adresse, le nombre d’appels à chaque outil, d’erreurs et de pages passées en reconnaissance de texte. Aucun nom de fichier, aucune recherche, aucun contenu. Il sert à suivre l’usage et les coûts, et il est effacé après 90 jours, ou sur demande avec vos jetons.</li>
         <li>Les journaux techniques contiennent votre adresse, des identifiants de fichiers et des tailles, jamais de contenu ni d’objet de message.</li>
       </ul>
@@ -88,7 +88,7 @@
     <h2>English</h2>
     <section>
       <span class="rubrique">What the connector does</span>
-      <p>At your request, it lets Claude, Anthropic’s AI assistant used by the Community under its Claude Team subscription, read the content of your Gmail attachments and Google Drive files: Docs, Sheets, Slides, PDF and Office files. Claude can then summarise them or extract information. This page supplements, for this service only, the Chemin Neuf Community’s <a href="https://dam.chemin-neuf.net/wp-content/uploads/2020/09/politique_confidentialite_ccn_fr.pdf" hreflang="fr">general privacy policy</a> (in French).</p>
+      <p>At your request, it lets Claude, Anthropic’s AI assistant used by the Community under its Claude Team subscription, read your Gmail e-mails (messages, conversations, drafts, labels and filters), the content of your attachments and of your Google Drive files: Docs, Sheets, Slides, PDF and Office files. Claude can then summarise them or extract information, and on request give you a link to save an original file. This page supplements, for this service only, the Chemin Neuf Community’s <a href="https://dam.chemin-neuf.net/wp-content/uploads/2020/09/politique_confidentialite_ccn_fr.pdf" hreflang="fr">general privacy policy</a> (in French).</p>
     </section>
 
     <section>
@@ -114,7 +114,7 @@
       <span class="rubrique">What is stored</span>
       <ul>
         <li>Your OAuth sign-in tokens, encrypted, on a Community server hosted on Microsoft Azure in the United States (East US 2 region).</li>
-        <li>No e-mail or file content is stored there: files are read in memory for the duration of the request.</li>
+        <li>No e-mail or file content is stored there: files are read in memory for the duration of the request. A file you ask to download stays in the server’s memory for at most 10 minutes (single-use link), then is deleted.</li>
         <li>A usage counter, on the same server: per day and per address, the number of calls to each tool, of errors, and of pages sent to text recognition. No file names, no searches, no content. It is used to follow usage and costs, and is deleted after 90 days, or on request together with your tokens.</li>
         <li>Technical logs contain your address, file IDs and sizes, never content or subjects.</li>
       </ul>

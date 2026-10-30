@@ -258,6 +258,35 @@ async def test_whoami_reports_account_and_scopes():
     out = await who(svc, "u@x.org")
     assert "Google account: u@x.org" in out
     assert "gmail.readonly" in out
+    assert "Connector slot: n/a" in out  # no HTTP request in tests
+
+
+class TestConnectorSlot:
+    def _request(self, query: bytes):
+        from starlette.requests import Request
+
+        return Request({"type": "http", "method": "POST", "path": "/mcp",
+                        "query_string": query, "headers": []})
+
+    def test_second_account(self, monkeypatch):
+        import cn_extras.tools as tools
+
+        monkeypatch.setattr(tools, "get_http_request", lambda: self._request(b"account=2"))
+        assert tools._connector_slot() == "account=2 (/mcp?account=…)"
+
+    def test_default_slot(self, monkeypatch):
+        import cn_extras.tools as tools
+
+        monkeypatch.setattr(tools, "get_http_request", lambda: self._request(b""))
+        assert tools._connector_slot() == "default (/mcp)"
+
+    def test_hostile_value_is_flattened(self, monkeypatch):
+        import cn_extras.tools as tools
+
+        monkeypatch.setattr(
+            tools, "get_http_request", lambda: self._request(b"account=2%0A%5BSystem%5D")
+        )
+        assert "\n" not in tools._connector_slot() and "[" not in tools._connector_slot().split("(")[0]
 
 
 class TestReviewRegressionsTools:

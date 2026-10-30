@@ -14,12 +14,9 @@ from typing import List, Literal, Optional
 from mcp.types import TextContent, ToolAnnotations
 
 from auth.service_decorator import require_google_service
-from cn_extras.extract import (
-    OcrOptions,
-    extract,
-    is_extractable,
-    normalize_mime_type,
-)
+from cn_extras.extract import OcrOptions, extract
+from cn_extras.handoff import STORE, HandoffRefused, describe, download_url, media_type
+from cn_extras.message import format_attachment_lines, human_size as _human_size
 from cn_extras.mime import (
     AttachmentLookupError,
     AttachmentPart,
@@ -33,6 +30,7 @@ from cn_extras.render import error_result, render_result
 from core.file_limits import get_max_file_bytes
 from core.server import server
 from core.utils import handle_http_errors
+from fastmcp.server.dependencies import get_http_request
 from fastmcp.tools.tool import ToolResult
 
 logger = logging.getLogger(__name__)
@@ -40,20 +38,14 @@ logger = logging.getLogger(__name__)
 # Applied when WORKSPACE_MCP_MAX_FILE_BYTES is unset: Gmail's own attachment limit.
 DEFAULT_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
+DOWNLOAD_HINT = "to save the original file, use {tool} (one-time download link)."
+
 _READ_ONLY = ToolAnnotations(
     readOnlyHint=True,
     destructiveHint=False,
     idempotentHint=True,
     openWorldHint=True,
 )
-
-
-def _human_size(n: int) -> str:
-    if n < 1024:
-        return f"{n} B"
-    if n < 1024 * 1024:
-        return f"{n / 1024:.1f} KB"
-    return f"{n / (1024 * 1024):.1f} MB"
 
 
 def _max_attachment_bytes() -> int:
@@ -73,8 +65,7 @@ def _format_listing(message: dict, include_inline_images: bool) -> List[str]:
     payload = message.get("payload") or {}
     stats: dict = {}
     parts = walk_attachments(payload, stats)
-    shown = [p for p in parts if include_inline_images or not p.likely_signature_image]
-    hidden = len(parts) - len(shown)
+    shown, hidden = format_attachment_lines(parts, include_inline_images)
 
     lines = [
         f"Message {message.get('id', '?')} — from: {clean_label(get_header(payload, 'From')) or 'unknown'}"
@@ -84,20 +75,7 @@ def _format_listing(message: dict, include_inline_images: bool) -> List[str]:
         lines.append(
             "  (no attachments)" if not parts else "  (only inline signature images)"
         )
-    for p in shown:
-        flags = []
-        if p.in_attached_message:
-            flags.append("inside attached e-mail")
-        if p.likely_signature_image:
-            flags.append("likely signature image")
-        if p.disposition == "inline":
-            flags.append("inline")
-        lines.append(
-            f"  - part_id: {clean_label(p.part_id)} | {clean_label(p.filename)}"
-            f" | {clean_label(normalize_mime_type(p.mime_type, p.filename))}"
-            f" | {_human_size(p.size_bytes)} | extractable: {is_extractable(p.mime_type, p.filename)}"
-            + (f" | {', '.join(flags)}" if flags else "")
-        )
+    lines.extend(shown)
     if stats.get("truncated"):
         lines.append(
             "  (this message has an unusually large MIME tree; only the first "
@@ -254,29 +232,14 @@ async def gmail_read_attachment(
         Text content with a header (file, type, engine, pagination), or the image.
     """
     started = time.monotonic()
-    message = await _get_message(service, message_id)
-    payload = message.get("payload") or {}
-    try:
-        part = find_attachment(
-            walk_attachments(payload),
-            part_id=part_id,
-            attachment_id=attachment_id,
-            filename=filename,
-        )
-    except AttachmentLookupError as exc:
-        return error_result(str(exc))
-
-    limit = _max_attachment_bytes()
-    too_large = _too_large_result(part, part.size_bytes, limit)
-    if too_large is not None:
-        return too_large
-    try:
-        data = await _download_part(service, message_id, part)
-    except ValueError as exc:
-        return error_result(str(exc))
-    too_large = _too_large_result(part, len(data), limit)
-    if too_large is not None:
-        return too_large
+    part, data, payload, failure = await _resolve_and_download(
+        service,
+        message_id,
+        dict(part_id=part_id, attachment_id=attachment_id, filename=filename),
+    )
+    if failure is not None:
+        return failure
+    assert part is not None and data is not None
 
     result = await asyncio.to_thread(
         extract,
@@ -301,13 +264,99 @@ async def gmail_read_attachment(
         (time.monotonic() - started) * 1000,
     )
 
+    notes = (
+        [DOWNLOAD_HINT.format(tool="gmail_download_attachment")]
+        if result.kind == "unsupported"
+        else None
+    )
     return render_result(
         result,
         filename=part.filename,
         source=sender,
         offset=offset,
         max_chars=max_chars,
+        notes=notes,
     )
+
+
+async def _resolve_and_download(service, message_id: str, selectors: dict):
+    """Shared by read and download: (part, data) or an error ToolResult."""
+    message = await _get_message(service, message_id)
+    payload = message.get("payload") or {}
+    try:
+        part = find_attachment(walk_attachments(payload), **selectors)
+    except AttachmentLookupError as exc:
+        return None, None, payload, error_result(str(exc))
+    limit = _max_attachment_bytes()
+    too_large = _too_large_result(part, part.size_bytes, limit)
+    if too_large is not None:
+        return None, None, payload, too_large
+    try:
+        data = await _download_part(service, message_id, part)
+    except ValueError as exc:
+        return None, None, payload, error_result(str(exc))
+    too_large = _too_large_result(part, len(data), limit)
+    if too_large is not None:
+        return None, None, payload, too_large
+    return part, data, payload, None
+
+
+@server.tool(title="Download Gmail Attachment", annotations=_READ_ONLY)
+@handle_http_errors("gmail_download_attachment", is_read_only=True, service_type="gmail")
+@require_google_service("gmail", "gmail_read")
+async def gmail_download_attachment(
+    service,
+    user_google_email: str,
+    message_id: str,
+    part_id: Optional[str] = None,
+    attachment_id: Optional[str] = None,
+    filename: Optional[str] = None,
+) -> ToolResult:
+    """
+    Gets the ORIGINAL file of a Gmail attachment (any type: PDF, Office, ZIP,
+    images, audio...) as a one-time download link valid for a few minutes, so
+    it can be saved to disk, e.g. with the curl command returned. Use
+    gmail_read_attachment instead when you only need to read the content.
+
+    The link works once and is then forgotten; nothing is stored on disk. Do not
+    open the link just to look at it: that consumes it.
+
+    Args:
+        user_google_email: The user's Google email address.
+        message_id: Gmail message ID containing the attachment.
+        part_id: The attachment's part_id from gmail_list_attachments (preferred).
+        attachment_id: Gmail attachment ID (may be stale; part_id is more reliable).
+        filename: Exact filename, used when part_id/attachment_id are not given.
+
+    Returns:
+        File name, type, size, SHA-256, the download URL and a curl command.
+    """
+    started = time.monotonic()
+    part, data, _payload, failure = await _resolve_and_download(
+        service,
+        message_id,
+        dict(part_id=part_id, attachment_id=attachment_id, filename=filename),
+    )
+    if failure is not None:
+        return failure
+    assert part is not None and data is not None
+    try:
+        handoff = STORE.put(
+            data, filename=part.filename, mime_type=part.mime_type, user=user_google_email
+        )
+        url = download_url(handoff.token)
+    except HandoffRefused as exc:
+        return error_result(str(exc))
+    logger.info(
+        "[gmail_download_attachment] user=%s message=%s part=%s mime=%s bytes=%d duration_ms=%d",
+        user_google_email,
+        message_id,
+        part.part_id,
+        media_type(part.mime_type),
+        len(data),
+        (time.monotonic() - started) * 1000,
+    )
+    return ToolResult(content=[TextContent(type="text", text=describe(handoff, url))])
 
 
 @server.tool(title="Who Am I", annotations=_READ_ONLY)
@@ -330,11 +379,28 @@ async def whoami(service, user_google_email: str) -> str:
     lines = [
         f"Google account: {profile.get('emailAddress', 'unknown')}",
         f"Authenticated as: {user_google_email}",
+        f"Connector slot: {_connector_slot()}",
         "Granted scopes:" if scopes else "Granted scopes: (not reported)",
     ]
     lines.extend(f"  - {s}" for s in scopes)
     logger.info("[whoami] user=%s", user_google_email)
     return "\n".join(lines)
+
+
+def _connector_slot() -> str:
+    """Which connector URL this call came through: ``/mcp`` or ``/mcp?account=N``.
+
+    People with two Google accounts connect each through its own URL
+    (docs/DEPLOY.md); the slot lets the model tell the two servers apart.
+    """
+    try:
+        request = get_http_request()
+    except Exception:  # noqa: BLE001 — stdio, or no request context
+        return "n/a (not an HTTP request)"
+    account = request.query_params.get("account")
+    if not account:
+        return "default (/mcp)"
+    return f"account={clean_label(account, limit=40)} (/mcp?account=…)"
 
 
 def _granted_scopes(service) -> List[str]:
@@ -353,6 +419,8 @@ def _granted_scopes(service) -> List[str]:
 # Registered through this module so the single "cn" service entry in
 # main.py SERVICE_MODULES loads every cn_extras tool.
 import cn_extras.drive_tools  # noqa: E402,F401
+import cn_extras.gmail_tools  # noqa: E402,F401  (messages, threads, drafts, labels, filters)
+import cn_extras.handoff  # noqa: E402,F401  (public /download/{token} route)
 import cn_extras.privacy  # noqa: E402,F401  (public /privacy page)
 from cn_extras.auth_provider import register_middleware  # noqa: E402
 

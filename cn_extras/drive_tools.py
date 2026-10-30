@@ -15,7 +15,7 @@ import time
 from typing import Dict, List, Literal, Optional, Tuple
 
 from googleapiclient.errors import HttpError
-from mcp.types import ToolAnnotations
+from mcp.types import TextContent, ToolAnnotations
 
 from auth.service_decorator import require_google_service
 from cn_extras.extract import (
@@ -26,6 +26,7 @@ from cn_extras.extract import (
     extract,
     normalize_mime_type,
 )
+from cn_extras.handoff import STORE, HandoffRefused, describe, download_url, media_type
 from cn_extras.output import clean_label
 from cn_extras.render import error_result, render_result
 from core.file_limits import FileTooLargeError, download_media_bytes, get_max_file_bytes
@@ -64,6 +65,34 @@ _DATA_URI_REFERENCE = re.compile(
     r"^\[([^\]\n]{1,200})\]:[ \t]*<?data:image/[^\s>]*>?[ \t]*$", re.MULTILINE
 )
 _REFERENCE_IMAGE = re.compile(r"!\[([^\]\n]{0,500})\]\[([^\]\n]{1,200})\]")
+
+# Export formats for drive_download: name → (export MIME, extension).
+EXPORT_FORMATS: Dict[str, Tuple[str, str]] = {
+    "pdf": ("application/pdf", ".pdf"),
+    "docx": (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".docx",
+    ),
+    "xlsx": (XLSX, ".xlsx"),
+    "pptx": (PPTX, ".pptx"),
+    "odt": ("application/vnd.oasis.opendocument.text", ".odt"),
+    "ods": ("application/vnd.oasis.opendocument.spreadsheet", ".ods"),
+    "odp": ("application/vnd.oasis.opendocument.presentation", ".odp"),
+    "csv": ("text/csv", ".csv"),
+    "txt": ("text/plain", ".txt"),
+    "md": ("text/markdown", ".md"),
+    "png": ("image/png", ".png"),
+    "svg": ("image/svg+xml", ".svg"),
+}
+DEFAULT_EXPORT = {
+    GOOGLE_DOC: "docx",
+    GOOGLE_SHEET: "xlsx",
+    GOOGLE_SLIDES: "pptx",
+    GOOGLE_DRAWING: "png",
+}
+ExportFormat = Literal[
+    "pdf", "docx", "xlsx", "pptx", "odt", "ods", "odp", "csv", "txt", "md", "png", "svg"
+]
 
 _READ_ONLY = ToolAnnotations(
     readOnlyHint=True,
@@ -364,6 +393,8 @@ async def drive_read(
 
     if sheet and GOOGLE_SHEET != mime and normalize_mime_type(mime, name) != XLSX:
         notes.append("sheet applies to spreadsheets only; ignored.")
+    if result.kind == "unsupported":
+        notes.append("to save the original file, use drive_download (one-time download link).")
 
     logger.info(
         "[drive_read] user=%s file=%s mime=%s kind=%s engine=%s duration_ms=%d",
@@ -382,3 +413,90 @@ async def drive_read(
         max_chars=max_chars,
         notes=notes,
     )
+
+
+@server.tool(title="Download Drive File", annotations=_READ_ONLY)
+@handle_http_errors("drive_download", is_read_only=True, service_type="drive")
+@require_google_service("drive", "drive_read")
+async def drive_download(
+    service,
+    user_google_email: str,
+    file_id: str,
+    export_format: Optional[ExportFormat] = None,
+) -> ToolResult:
+    """
+    Gets a Drive file as a one-time download link valid for a few minutes, so
+    it can be saved to disk with the curl command returned. Uploaded files
+    (PDF, Office, ZIP, images...) come as-is; Google-native files are exported:
+    Docs → docx, Sheets → xlsx, Slides → pptx, Drawings → png by default, or
+    pass export_format (pdf, docx, xlsx, pptx, odt, ods, odp, csv, txt, md,
+    png, svg). Use drive_read when you only need to read the content.
+
+    The link works once and is then forgotten; nothing is stored on disk. Do not
+    open the link just to look at it: that consumes it.
+
+    Args:
+        user_google_email: The user's Google email address.
+        file_id: Drive file ID (from search_drive_files or a Drive URL).
+        export_format: Google-native files only: the format to export to.
+
+    Returns:
+        File name, type, size, SHA-256, the download URL and a curl command.
+    """
+    started = time.monotonic()
+    resolved_id, meta = await resolve_drive_item(
+        service, file_id, extra_fields="name, size, driveId"
+    )
+    mime = meta.get("mimeType") or "application/octet-stream"
+    name = meta.get("name") or resolved_id
+    limit = _max_bytes()
+    notes: List[str] = []
+    try:
+        if mime == GOOGLE_FOLDER:
+            return error_result(
+                f"'{clean_label(name)}' is a folder. List it with search_drive_files "
+                f"using the query \"'{resolved_id}' in parents\"."
+            )
+        if mime in DEFAULT_EXPORT:
+            fmt = export_format or DEFAULT_EXPORT[mime]
+            export_mime, extension = EXPORT_FORMATS[fmt]
+            data = await _export(service, resolved_id, export_mime, limit)
+            mime = export_mime
+            if not name.lower().endswith(extension):
+                name += extension
+        elif mime.startswith("application/vnd.google-apps."):
+            return error_result(
+                f"'{clean_label(name)}': {_OTHER_NATIVE.get(mime, f'{mime} cannot be exported.')}"
+            )
+        else:
+            if export_format:
+                notes.append("export_format applies to Google-native files only; ignored.")
+            declared = int(meta.get("size") or 0)
+            if declared > limit:
+                return _too_large(name, declared, limit)
+            data = await _get_media(service, resolved_id, limit)
+    except FileTooLargeError:
+        return _too_large(name, None, limit)
+    except ExportFailed as exc:
+        return error_result(
+            f"Google refused to export or download '{clean_label(name)}' "
+            f"({clean_label(exc.reason)}). {EXPORT_LIMIT_NOTE}, and owners can "
+            "disable downloads; such files can only be opened in Drive."
+        )
+    try:
+        handoff = STORE.put(data, filename=name, mime_type=mime, user=user_google_email)
+        url = download_url(handoff.token)
+    except HandoffRefused as exc:
+        return error_result(str(exc))
+    logger.info(
+        "[drive_download] user=%s file=%s mime=%s bytes=%d duration_ms=%d",
+        user_google_email,
+        resolved_id,
+        media_type(mime),
+        len(data),
+        (time.monotonic() - started) * 1000,
+    )
+    text = describe(handoff, url)
+    if notes:
+        text += "\n" + "\n".join(f"Note: {n}" for n in notes)
+    return ToolResult(content=[TextContent(type="text", text=text)])

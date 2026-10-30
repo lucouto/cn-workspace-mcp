@@ -73,6 +73,12 @@ def test_guide_page(client):
         "GWS mcp – 1st account",
         "Deux comptes Google",
         "Two Google accounts",
+        "claude mcp add --transport http --scope user gws-2",
+        "claude mcp login gws-2",
+        "Connector slot",
+        "usage unique",
+        "single-use",
+        "brouillons",
         'lang="en"',
     ):
         assert needle in html, needle
@@ -100,6 +106,7 @@ def test_admin_guide_page(client):
         "https://gws.mcp.cheminneuf.community/mcp?account=2",
         "GWS mcp – 2nd account",
         "GWS mcp – 1st account",
+        "claude mcp login gws-2",
         'lang="en"',
     ):
         assert needle in r.text, needle

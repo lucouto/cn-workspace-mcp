@@ -116,6 +116,83 @@ def walk_attachments(
     return found
 
 
+@dataclass
+class BodyPart:
+    """A text body part (text/plain or text/html) with its decoded content."""
+
+    part_id: str
+    mime_type: str  # "text/plain" or "text/html"
+    text: str
+    in_attached_message: bool
+    truncated: bool = False  # not inlined by Gmail, or undecodable: text is ""
+    parent_mime: str = ""  # MIME type of the enclosing part ("" at the root)
+
+
+def _charset(headers: Dict[str, str]) -> str:
+    content_type = headers.get("content-type", "")
+    for param in content_type.split(";")[1:]:
+        name, _, value = param.strip().partition("=")
+        if name.strip().lower() == "charset":
+            return value.strip().strip('"').strip("'") or "utf-8"
+    return "utf-8"
+
+
+def _decode_text(raw: bytes, charset: str) -> str:
+    # The Gmail API hands body.data back re-encoded as UTF-8 whatever the
+    # part's Content-Type says, so strict UTF-8 goes first; the declared charset
+    # only applies when the bytes aren't valid UTF-8.
+    for encoding in ("utf-8", charset, "cp1252"):
+        try:
+            return raw.decode(encoding)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return raw.decode("utf-8", errors="replace")
+
+
+def walk_bodies(payload: Dict[str, Any]) -> List[BodyPart]:
+    """Return the text/plain and text/html body parts of ``payload`` in MIME order.
+
+    Body parts are text parts without a filename and not marked as
+    attachments. Gmail inlines them in ``body.data``; a very large text body
+    may arrive as an attachment instead, in which case the part is returned
+    empty with ``truncated=True`` so the caller can say so.
+    """
+    found: List[BodyPart] = []
+    pending = [(payload, False, "")]
+    walked = 0
+    while pending and walked < MAX_PARTS_WALKED:
+        part, in_attached, parent = pending.pop()
+        walked += 1
+        mime_type = (part.get("mimeType") or "").lower()
+        body = part.get("body") or {}
+        headers = _headers(part)
+        if (
+            mime_type in ("text/plain", "text/html")
+            and not part.get("filename")
+            and _disposition(headers) != "attachment"
+        ):
+            part_id = part.get("partId") or ROOT_PART_ID
+            data = body.get("data")
+            if data:
+                try:
+                    text = _decode_text(decode_base64url(data), _charset(headers))
+                except ValueError:
+                    found.append(
+                        BodyPart(part_id, mime_type, "", in_attached, True, parent)
+                    )
+                else:
+                    found.append(
+                        BodyPart(part_id, mime_type, text, in_attached, False, parent)
+                    )
+            elif body.get("attachmentId"):
+                found.append(BodyPart(part_id, mime_type, "", in_attached, True, parent))
+        children = part.get("parts") or []
+        if children:
+            nested = in_attached or mime_type == "message/rfc822"
+            pending.extend((child, nested, mime_type) for child in reversed(children))
+    return found
+
+
 class AttachmentLookupError(ValueError):
     """The requested attachment could not be resolved unambiguously."""
 

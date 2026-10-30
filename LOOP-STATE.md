@@ -1,5 +1,32 @@
 # LOOP-STATE
 
+## Phase 6 — full Gmail read, original-file downloads, two accounts in Claude Code (2026-10-30)
+
+Spec: `~/.claude/plans/plan-an-adaptation-of-cozy-tome.md` (approved 2026-10-30) → as-built `docs/PLAN.md` §5.7. Verify: `uv run pytest -q` + `uv run ruff check .` + reviewer agent.
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 1 | `output.py` kind-aware markers, `mime.walk_bodies`, `message.py` renderer + tests | done | attachment wording unchanged; e-mail look-alikes neutralised |
+| 2 | `gmail_tools.py`: read_message, read_thread, list/read drafts, list labels, list filters + tests | done | all on `gmail_read`; 14 tools |
+| 3 | `handoff.py` store + `GET /download/{token}` + `log_hygiene` path redaction + tests | done | GET only (HEAD 405), active MIME types → octet-stream |
+| 4 | `gmail_download_attachment` (tools.py), `drive_download` (drive_tools.py) + hints + tests | done | links need `https://` external URL |
+| 5 | `whoami` connector slot + tests | done | optional `user_google_email` dropped: upstream already strips it under OAuth 2.1 |
+| 6 | Docs, /guide, /admin, /privacy, DEPLOY §5c + §6 rows 12–16, PLAN §5.7/§7, env example, CLAUDE.md, FORK_CHANGES | done | |
+| 7 | Reviewer agent, full suite, commit + push | done | 15 findings (1 HIGH), all fixed with regression tests; 2834 passed / 2 skipped, ruff clean. **Deploy only after Luciano's go** |
+
+### Phase 6 review fixes
+- HIGH: `curl -o` name could be a dotfile (`.zshrc`) or `-` → `safe_download_name` strips leading `.`/`-`, quotes, backslashes; browser `filename`/`filename*` use the same name.
+- Body decoding: strict UTF-8 first (Gmail re-encodes `body.data` as UTF-8 whatever the header says), then the declared charset, then cp1252.
+- A body can't forge `=== Message n of N ===` or `--- body of attached e-mail ---` lines (`defuse_separators`).
+- Draft listings, label names and filter criteria are inside untrusted markers too (`[Gmail data <nonce> …]`); ids and page tokens stay outside.
+- Handoff store: a refused `put` never evicts working links; per-user byte share (total/4, at least one max-size file) so one user can't fill the shared buffer; logged MIME is the validated one.
+- HTML parts outside a `multipart/alternative` are converted and appended (forwarded HTML bodies); undecodable parts are skipped with a note instead of failing the tool; label lookup skipped when no message has labels; drafts fetched 5 at a time.
+- Verified by a local production-like run: `/mcp` 401 without token, `/download/<unknown>` 404, HEAD 405, 14 tools after the block list.
+
+### Needs validation (Luciano)
+- Run `claude mcp add … gws-2 "…/mcp?account=2"` + `claude mcp login gws-2` (DEPLOY §5c). If Claude Code refuses the query URL → fallback = second Coolify app on `gws2.mcp.cheminneuf.community` (decision).
+- Acceptance tests DEPLOY §6 rows 12–16 after deploy.
+
 ## Phase 4 — Google Cloud + Coolify deploy (code side done; account steps are Luciano's)
 
 Checklist: `docs/DEPLOY.md`.

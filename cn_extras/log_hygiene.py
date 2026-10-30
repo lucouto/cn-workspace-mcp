@@ -4,14 +4,17 @@ uvicorn logs every request's full path, query string included. Google's
 redirect to ``/oauth2callback`` carries the one-time authorization code in
 the query, so the access log would record it. The code is single-use and
 exchanged within seconds, but it has no place in the logs. This filter drops
-the query string of the OAuth paths that carry codes or tokens and leaves
-every other line (``/mcp?account=2`` included) untouched.
+the query string of the OAuth paths that carry codes or tokens, hides the
+one-time token in ``/download/<token>`` paths, and leaves every other line
+(``/mcp?account=2`` included) untouched.
 """
 
 import logging
 
 # Paths whose query string may carry an authorization code, state or token.
 _REDACTED_PATHS = ("/oauth2callback", "/auth/callback")
+# Path prefix whose last segment is itself a secret (cn_extras.handoff).
+_DOWNLOAD_PREFIX = "/download/"
 
 
 class RedactOAuthQuery(logging.Filter):
@@ -20,7 +23,9 @@ class RedactOAuthQuery(logging.Filter):
         args = record.args
         if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
             path, sep, _ = args[2].partition("?")
-            if sep and path in _REDACTED_PATHS:
+            if path.startswith(_DOWNLOAD_PREFIX):
+                record.args = args[:2] + (_DOWNLOAD_PREFIX + "<redacted>",) + args[3:]
+            elif sep and path in _REDACTED_PATHS:
                 record.args = args[:2] + (path + "?<redacted>",) + args[3:]
         return True
 

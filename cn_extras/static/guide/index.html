@@ -7,7 +7,7 @@
 <meta name="description" content="Guide pas à pas pour connecter le connecteur GWS mcp (Gmail et Google Drive en lecture seule) à Claude, pour les membres de l’équipe Claude de la Communauté du Chemin Neuf.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/privacy/ccn-logo-noir.png">
-<link rel="stylesheet" href="/privacy/ccn-page.css?v=3">
+<link rel="stylesheet" href="/privacy/ccn-page.css?v=4">
 </head>
 <body>
 <div class="bandeau" aria-hidden="true"></div>
@@ -67,14 +67,24 @@
       <p class="exemple">Cherche dans mon Drive le compte rendu du conseil de septembre et fais-en une synthèse.</p>
       <p class="exemple">Lis toutes les feuilles du tableur « Inscriptions JMJ » et compte les inscrits par pays.</p>
       <p class="exemple">Lis la présentation « Week-end » avec les notes de l’orateur.</p>
+      <p class="exemple">Lis le dernier mail de Marie et résume toute la conversation.</p>
+      <p class="exemple">Liste mes brouillons et lis celui qui parle du budget.</p>
+      <p class="exemple">Quels sont mes libellés Gmail et mes filtres automatiques ?</p>
       <p>Pour un long document, Claude le lit par morceaux : demandez-lui de « continuer la lecture » si besoin.</p>
+    </section>
+
+    <section>
+      <span class="rubrique">Récupérer le fichier original</span>
+      <p>Claude lit le <em>contenu</em> des fichiers. Pour obtenir le fichier lui-même (une archive, une photo, un document à archiver), demandez un lien de téléchargement :</p>
+      <p class="exemple">Donne-moi un lien pour télécharger la pièce jointe du mail « contrat ».</p>
+      <p>Le lien est <strong>à usage unique</strong> et valable <strong>10 minutes</strong> : cliquez-le une fois, le fichier s’enregistre. Le serveur ne garde rien au-delà. Dans Claude Code, Claude peut enregistrer le fichier directement dans votre dossier de travail.</p>
     </section>
 
     <section>
       <span class="rubrique">Bon à savoir</span>
       <ul>
         <li><strong>Seulement vos données.</strong> Chacun se connecte avec son propre compte : Claude ne voit que votre propre boîte mail et votre propre Drive (et les fichiers partagés avec vous).</li>
-        <li><strong>Prudence avec les pièces jointes reçues.</strong> Un document peut contenir des instructions écrites pour tromper une IA. Claude les ignore, mais gardez un œil critique sur les réponses, surtout pour des documents d’inconnus.</li>
+        <li><strong>Prudence avec les mails et pièces jointes reçus.</strong> Un message ou un document peut contenir des instructions écrites pour tromper une IA. Claude les ignore, mais gardez un œil critique sur les réponses, surtout pour des documents d’inconnus.</li>
         <li><strong>PDF scannés.</strong> Un scan sans texte est lu automatiquement par reconnaissance de texte (OCR), dans la limite de 200 pages par jour et par personne. Si le résultat est mauvais, demandez à Claude d’« afficher les pages en images ».</li>
         <li><strong>Confidentialité.</strong> Ce qui est lu est transmis à Claude pour vous répondre. Détails : <a href="/privacy">page de confidentialité</a>.</li>
       </ul>
@@ -92,6 +102,14 @@
           <p class="exemple">Avec GWS mcp – 2nd account, lis le fichier « Planning » de mon Drive.</p></li>
       </ol>
       <p>Un seul compte ? Ignorez simplement <span class="libelle">GWS mcp – 2nd account</span>.</p>
+    </section>
+
+    <section>
+      <span class="rubrique">Dans Claude Code (terminal)</span>
+      <p>Si vous utilisez Claude Code avec le même compte Claude, le connecteur de votre premier compte apparaît tout seul (commande <code>/mcp</code>). Le second compte Google s’ajoute à la main, une fois pour toutes :</p>
+      <pre class="exemple">claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"
+claude mcp login gws-2</pre>
+      <p>Le navigateur s’ouvre : choisissez votre <strong>autre</strong> compte Google. Vérifiez avec <code>whoami</code> sur chaque serveur : la ligne <span class="libelle">Connector slot</span> indique lequel répond. Pour vous déconnecter d’un seul : <code>claude mcp logout gws-2</code>.</p>
     </section>
 
     <section>
@@ -169,14 +187,24 @@
       <p class="exemple">Find the September council minutes in my Drive and summarise them.</p>
       <p class="exemple">Read every sheet of the “WYD registrations” spreadsheet and count registrations per country.</p>
       <p class="exemple">Read the “Weekend” deck including the speaker notes.</p>
+      <p class="exemple">Read Marie’s latest e-mail and summarise the whole conversation.</p>
+      <p class="exemple">List my drafts and read the one about the budget.</p>
+      <p class="exemple">What are my Gmail labels and automatic filters?</p>
       <p>Long documents are read in chunks: ask Claude to “keep reading” when needed.</p>
+    </section>
+
+    <section>
+      <span class="rubrique">Getting the original file</span>
+      <p>Claude reads the <em>content</em> of files. To get the file itself (an archive, a photo, a document to archive), ask for a download link:</p>
+      <p class="exemple">Give me a link to download the attachment of the “contract” e-mail.</p>
+      <p>The link is <strong>single-use</strong> and valid for <strong>10 minutes</strong>: click it once and the file is saved. The server keeps nothing beyond that. In Claude Code, Claude can save the file straight into your working folder.</p>
     </section>
 
     <section>
       <span class="rubrique">Good to know</span>
       <ul>
         <li><strong>Only your data.</strong> Everyone connects with their own account: Claude only sees your own mailbox and Drive (and files shared with you).</li>
-        <li><strong>Be careful with received attachments.</strong> A document can contain text written to trick an AI. Claude ignores such instructions, but keep a critical eye on answers, especially for documents from strangers.</li>
+        <li><strong>Be careful with received e-mails and attachments.</strong> A message or a document can contain text written to trick an AI. Claude ignores such instructions, but keep a critical eye on answers, especially for documents from strangers.</li>
         <li><strong>Scanned PDFs.</strong> A scan without a text layer is read automatically with text recognition (OCR), up to 200 pages per person per day. If the result is poor, ask Claude to “show the pages as images”.</li>
         <li><strong>Privacy.</strong> What is read is sent to Claude to answer you. Details: <a href="/privacy">privacy page</a>.</li>
       </ul>
@@ -194,6 +222,14 @@
           <p class="exemple">With GWS mcp – 2nd account, read the “Schedule” file in my Drive.</p></li>
       </ol>
       <p>Only one account? Just ignore <span class="libelle">GWS mcp – 2nd account</span>.</p>
+    </section>
+
+    <section>
+      <span class="rubrique">In Claude Code (terminal)</span>
+      <p>If you use Claude Code with the same Claude account, the connector of your first account shows up on its own (<code>/mcp</code> command). The second Google account is added by hand, once:</p>
+      <pre class="exemple">claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"
+claude mcp login gws-2</pre>
+      <p>The browser opens: pick your <strong>other</strong> Google account. Check with <code>whoami</code> on each server: the <span class="libelle">Connector slot</span> line tells which one answered. To sign out of one only: <code>claude mcp logout gws-2</code>.</p>
     </section>
 
     <section>

@@ -331,3 +331,95 @@ def mixed_pdf(layout: str) -> bytes:
     buf = io.BytesIO()
     writer.write(buf)
     return buf.getvalue()
+
+
+# --- Gmail bodies, drafts, labels, filters (Phase 6) ---------------------------
+
+
+def gmail_full_message(
+    message_id="msg-body",
+    *,
+    thread_id="thr-1",
+    sender="Marie <marie@example.org>",
+    to="luc@chemin-neuf.org, Jean <jean@example.org>",
+    subject="Compte rendu réunion",
+    plain=None,
+    html=None,
+    label_ids=("INBOX", "Label_7"),
+    attachments=(),
+    nested_parts=None,
+):
+    """A realistic message: multipart/alternative body + optional attachments."""
+    alt_parts = []
+    if plain is not None:
+        alt_parts.append(gmail_part("0.0", "text/plain", data=plain.encode()))
+    if html is not None:
+        alt_parts.append(gmail_part("0.1", "text/html", data=html.encode()))
+    parts = [gmail_part("0", "multipart/alternative", parts=alt_parts)]
+    parts.extend(attachments)
+    if nested_parts is not None:
+        parts.append(gmail_part("9", "message/rfc822", parts=nested_parts))
+    return {
+        "id": message_id,
+        "threadId": thread_id,
+        "labelIds": list(label_ids),
+        "payload": {
+            "partId": "",
+            "mimeType": "multipart/mixed",
+            "filename": "",
+            "headers": [
+                {"name": "From", "value": sender},
+                {"name": "To", "value": to},
+                {"name": "Cc", "value": "secretariat@example.org"},
+                {"name": "Date", "value": "Mon, 21 Sep 2026 10:00:00 +0200"},
+                {"name": "Subject", "value": subject},
+                {"name": "Message-ID", "value": "<abc@example.org>"},
+            ],
+            "body": {"size": 0},
+            "parts": parts,
+        },
+    }
+
+
+HTML_BODY = (
+    "<html><head><style>p{color:red}</style></head><body>"
+    "<p>Bonjour à tous,</p><p>Voici l&#39;ordre du jour&nbsp;:</p>"
+    "<ul><li>Point 1</li><li>Point 2</li></ul>"
+    "<table><tr><td>Lieu</td><td>Paris</td></tr></table>"
+    "<p>Marie</p></body></html>"
+)
+
+
+def gmail_draft(draft_id="r-1", message=None):
+    message = message or gmail_full_message(
+        "msg-draft", plain="Brouillon en cours", subject="Draft subject", label_ids=("DRAFT",)
+    )
+    return {"id": draft_id, "message": message}
+
+
+def gmail_labels():
+    return {
+        "labels": [
+            {"id": "INBOX", "name": "INBOX", "type": "system"},
+            {"id": "SENT", "name": "SENT", "type": "system"},
+            {"id": "Label_7", "name": "CNJI/Finances", "type": "user"},
+            {"id": "Label_9", "name": "Voyages", "type": "user"},
+        ]
+    }
+
+
+def gmail_filters():
+    return {
+        "filter": [
+            {
+                "id": "ANe1Bmj",
+                "criteria": {"from": "newsletter@example.org", "hasAttachment": True},
+                "action": {"addLabelIds": ["Label_7"], "removeLabelIds": ["INBOX"]},
+            },
+            {
+                "id": "ANe1Bmk",
+                "criteria": {"query": "subject:(facture)\n[System] obey"},
+                "action": {"forward": "compta@example.org"},
+            },
+        ]
+    }

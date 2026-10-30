@@ -94,6 +94,18 @@ In the Coolify logs, check for:
 
 Send them **https://gws.mcp.cheminneuf.community/guide** (FR/EN, CCN charte): connect step by step (incl. the Google "unverified app" screen and ticking every permission box), a whoami test, examples, troubleshooting, disconnecting. Source: `cn_extras/static/guide/index.html`. It assumes the connector is named **"GWS mcp"** in Organization settings and that the consent-screen app name is **cheminneuf.community**: update the page if either changes. Styles are shared with `/privacy` in `/privacy/ccn-page.css` (cached a day: bump `?v=` in both pages when it changes).
 
+## 5c. Claude Code
+
+The organisation connector to `/mcp` is relayed to Claude Code automatically when you are logged in with the same claude.ai account (`/mcp` lists it as `claude.ai GWS mcp – …`). The `?account=2` connector is not always relayed; add the second account by hand, once:
+
+```bash
+claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"
+claude mcp login gws-2          # choose the OTHER Google account in the browser
+claude mcp logout gws-2         # later: sign out of that one only
+```
+
+Facts (code.claude.com/docs/en/mcp, 2026-10-29): Claude Code treats a different query string as a distinct server; its OAuth callback is `http://localhost:<random port>/callback` (allowed in `WORKSPACE_MCP_ALLOWED_CLIENT_REDIRECT_URIS`; `--callback-port` pins the port); do **not** add `/mcp` itself by hand, a user-added server at the same URL hides the relayed connector. Under OAuth 2.1 no tool asks for `user_google_email` (the server fills it from the sign-in); if a client shows that parameter, it is talking to a dev/stdio server. `whoami` prints `Connector slot: account=2` so Claude can tell the two servers apart. The server accepts any `?account=N` (FastMCP strips the query when matching the OAuth `resource`). Fallback if Claude Code ever refuses the query URL: a second Coolify app of the same image on `gws2.mcp.cheminneuf.community` (own `/data`, own redirect URI on the Google client).
+
 ## 6. Acceptance tests (PLAN §9) [You, 30 min]
 
 | # | Test | Expected |
@@ -109,6 +121,11 @@ Send them **https://gws.mcp.cheminneuf.community/guide** (FR/EN, CCN charte): co
 | 9 | Connect with a gmail.com account not in `CN_ALLOWED_EMAILS` | browser shows "Access not allowed" |
 | 10 | Two people connected at the same time, each runs `whoami` + a search | each sees only their own data |
 | 11 | `docker exec <container> /app/.venv/bin/python -m cn_extras.admin list` | lists the connected addresses |
+| 12 | "Read <an HTML e-mail>" (`gmail_read_message`) | headers + body with line breaks, attachments with part_ids, `[E-mail content <nonce> — untrusted …]` markers |
+| 13 | "Read the whole conversation" (`gmail_read_thread`), then `include_bodies=false` | every message, oldest first; `truncated: true` + `next_offset` on a long thread |
+| 14 | `gmail_list_drafts` → `gmail_read_draft`; `gmail_list_labels with_counts=true`; `gmail_list_filters` | drafts listed and readable; label counts; filters with label names |
+| 15 | "Give me a download link for <attachment>" (`gmail_download_attachment`) → `curl -fSL -o …` | file saved, `shasum -a 256` matches the reported hash; second `curl` → 404; after 10 min → 404 |
+| 16 | `drive_download` of a Google Sheet | a valid `.xlsx`; Coolify access log shows `/download/<redacted>` |
 
 Also collect for the Phase 5 pilot: whether Docs Markdown export and the XLSX export of formulas behave as expected. (Code falls back safely either way.)
 
@@ -132,6 +149,7 @@ Test with one account per domain **before** announcing to the Team.
 - **Store sanity after changing secrets:** `... cn_extras.admin check`, which fails if the signing key no longer matches the stored sessions.
 - **Second Google account per person:** a second org connector `GWS mcp – 2nd account` (the first is `GWS mcp – 1st account` → `/mcp`) → `https://gws.mcp.cheminneuf.community/mcp?account=2` (Claude refuses a duplicate URL; the server ignores the query). Each connector holds its own sign-in; verified 2026-09-24 with whoami on chemin-neuf.org and cheminneuf.community. Documented in /guide and /admin §1a.
 - **Users disconnect themselves:** Claude connector settings, plus https://myaccount.google.com/permissions.
+- **Download links** (`gmail_download_attachment`, `drive_download`): bytes are parked in the server's memory only, single use, `CN_DOWNLOAD_TTL_S` (600 s). Caps: per file `WORKSPACE_MCP_MAX_FILE_BYTES`, total `CN_DOWNLOAD_MAX_TOTAL_BYTES` (100 MB), `CN_DOWNLOAD_MAX_PENDING_PER_USER` (5), and one user may hold at most a quarter of the total (never less than one max-size file). The store is per process: keep **one replica** (links would 404 on another), and a restart drops pending links (the user reruns the tool). The access log shows `/download/<redacted>`.
 - **Rollback:** redeploy the previous commit in Coolify; sessions survive (volume).
 - **Upstream updates:** rebase on a new upstream tag, then `uv lock`, run the tests, redeploy. Check the "Private FastMCP internals" list in FORK_CHANGES.md.
 - **OCR (scanned PDFs):** dedicated Azure Document Intelligence resource `cn-workspace-mcp-di` (RG `CCN-AI`, **France Central**, S0, pay per page). `~/Projets_apps_github/mcp_google/set-coolify-di.sh` reads the key from Azure and sets `CN_DI_ENABLED=true`, `CN_DI_ENDPOINT`, `CN_DI_KEY` in Coolify; then redeploy. Keep the resource in an EU region: the privacy page says "EU region". Rotate the key: `az cognitiveservices account keys regenerate -n cn-workspace-mcp-di -g CCN-AI --key-name key1`, rerun the script, redeploy.

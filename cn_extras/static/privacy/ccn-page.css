@@ -96,3 +96,4 @@ ol.etapes>li>strong:first-child{display:block;font-family:var(--ccn-sans);font-w
 .exemple{font-family:var(--ccn-sans);font-weight:300;font-size:1rem;background:var(--ccn-surface-2);border-radius:10px;padding:.55rem .9rem;margin:.35rem 0}
 dl.depannage dt{font-family:var(--ccn-sans);font-weight:700;font-size:1rem;margin:.9rem 0 .2rem}
 dl.depannage dd{margin:0 0 .5rem}
+pre.exemple{white-space:pre-wrap;word-break:break-all;line-height:1.5}

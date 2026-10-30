@@ -125,6 +125,8 @@ The upstream repo is very active (~3,000 commits). A fork that diverges will be 
 
 Target: **4 new tools** (`gmail_list_attachments`, `gmail_read_attachment`, `drive_read`, `whoami` — all built as of Phase 2) + **2 kept upstream** (`search_gmail_messages`, `search_drive_files`) = **6 tools** exposed to Claude. Everything else from upstream is disabled (see §7).
 
+*Phase 6 (2026-10-30)* adds **8 tools** (§5.7): `gmail_read_message`, `gmail_read_thread`, `gmail_list_drafts`, `gmail_read_draft`, `gmail_list_labels`, `gmail_list_filters`, `gmail_download_attachment`, `drive_download` → **14 tools**. Scopes unchanged.
+
 ### 5.1 `gmail_list_attachments`
 
 Input: `message_id` (or `thread_id`).
@@ -256,6 +258,19 @@ cn_extras/
 
 Dependencies: `azure-ai-documentintelligence` (official SDK, v4 API), `azure-core`, plus `pypdfium2` and `Pillow` for page rendering and image resizing (§5.2). Use the API key from Coolify secrets for v1; move to Managed Identity / Entra auth later if the server moves onto Azure-hosted compute.
 
+### 5.7 Phase 6 — full Gmail read, original-file downloads, two accounts in Claude Code (as built, 2026-10-30)
+
+Decisions (Luciano, 2026-10-29): read messages, threads, drafts, labels, filters; download the original file; new tools in `cn_extras` rather than re-enabling upstream (upstream's tools lack the untrusted wrapper and offset pagination; `list_gmail_filters` asks for `gmail.settings.basic`, which `--read-only` drops although Google accepts `gmail.readonly` for `filters.list`). Still read-only, same 5 scopes.
+
+- **`cn_extras/message.py`** renders a message: headers (From, To, Cc, Bcc, Reply-To, Date, Subject, labels resolved to names), body (`text/plain` preferred; `text/html` → `html_to_text`, which keeps line breaks; `body_format="html"` for the source; the body of an attached e-mail under its own separator) and the attachment list with `part_id`s. **Everything a sender controls goes inside the untrusted markers**, now `[E-mail content <nonce> — untrusted, from: …]` / `[End of e-mail content <nonce>]` (`wrap_untrusted(kind="email")`; look-alikes of either kind are neutralised). Only ids, counts and pagination stay outside.
+- **`cn_extras/gmail_tools.py`**: `gmail_read_message(message_id, body_format, max_chars, offset)`, `gmail_read_thread(thread_id, body_format, include_bodies, …)` (one pagination window over the whole thread; `include_bodies=false` = headers only), `gmail_list_drafts(max_results ≤ 100, page_token, query)` (`drafts.list` + `drafts.get(format="metadata")` per draft), `gmail_read_draft(draft_id, …)`, `gmail_list_labels(include_system, with_counts)` (counts via `labels.get`, ≤ 200), `gmail_list_filters()` (label ids resolved). All on `gmail_read`.
+- **`cn_extras/handoff.py`**: in-memory store (`HandoffStore`: 256-bit `token_urlsafe`, TTL `CN_DOWNLOAD_TTL_S` = 600 s, single use, per-file cap = `WORKSPACE_MCP_MAX_FILE_BYTES`, total `CN_DOWNLOAD_MAX_TOTAL_BYTES` = 100 MB, `CN_DOWNLOAD_MAX_PENDING_PER_USER` = 5 with oldest-first eviction) and the public route `GET /download/{token}` (`server.custom_route`, like `/privacy`): token shape validated, entry popped before sending, identical 404 for unknown/expired/used, HEAD → 405 (would burn the link), `Content-Disposition: attachment; filename="<ascii>"; filename*=UTF-8''…`, `Cache-Control: no-store`, `nosniff`, `Referrer-Policy: no-referrer`, `CSP default-src 'none'; sandbox`; browser-active types (HTML, SVG, XML, JS) are served as `application/octet-stream`. Links are built from `WORKSPACE_EXTERNAL_URL` and refused unless `https://` (or `OAUTHLIB_INSECURE_TRANSPORT=1` in dev). The access log shows `/download/<redacted>` (`log_hygiene`). Nothing on disk; per process (single replica).
+- **Tools** `gmail_download_attachment(message_id, part_id|attachment_id|filename)` (`tools.py`) and `drive_download(file_id, export_format)` (`drive_tools.py`; Docs → docx, Sheets → xlsx, Slides → pptx, Drawings → png by default; pdf/odt/ods/odp/csv/txt/md/svg on request; uploaded files as-is) return name, type, size, SHA-256, expiry, the URL and a ready `curl -fSL -o '<name>' '<url>'`. `gmail_read_attachment` / `drive_read` point to them on unsupported types.
+- **Review hardening (2026-10-30).** `safe_download_name` (no leading `.`/`-`, no quotes/backslashes; shared by the `curl` line and both `Content-Disposition` parameters) so an attacker-named attachment can't become `curl -o '.zshrc'`; a refused `put` never evicts working links; per-user byte share (total/4, at least one max-size file); body decoding tries strict UTF-8 first (Gmail re-encodes `body.data` as UTF-8); bodies can't forge the thread or attached-e-mail separators; draft/label/filter listings are wrapped as `[Gmail data <nonce> …]`.
+- **Threat notes.** Whoever holds the URL within the TTL gets the file once: same class as upstream's `/attachments/{id}` (1 h, multi-use), tightened. No IP binding (with claude.ai the MCP call comes from Anthropic's servers and the `curl` from the user's machine). Memory bounded by the three caps.
+- **Two accounts in Claude Code**: no server change needed (Claude Code treats a different query string as a distinct server; FastMCP strips the query when matching the OAuth `resource`; the loopback callback is allowed). `whoami` prints `Connector slot: account=N`. Upstream already removes `user_google_email` from tool schemas under OAuth 2.1 (`auth/service_decorator.py` `_user_email_is_managed`), so no shim. Commands in `docs/DEPLOY.md` §5c and `/guide`.
+- **Not done**: raw `.eml` export, inline base64, more extractors, > 25 MB (not requested).
+
 ### Untrusted content marker
 
 All extracted content is **untrusted data** (prompt injection via attachments is a real vector). Wrap output so the boundary is explicit. *As built:* both markers carry a random per-call nonce the content can't know, and marker look-alikes inside the content (any case, full-width bracket, zero-width characters) are neutralised. Filenames, senders, MIME types and error reasons are single-lined with `clean_label`:
@@ -340,6 +355,11 @@ CN_DI_GARBLED_SHORT_LINE_RATIO=0.4           # garbled-table heuristic (both mus
 CN_DI_GARBLED_SPACE_RUNS=3
 CN_RENDER_MAX_PAGES=5                        # page images per call when OCR is unavailable
 CN_OFFICE_MAX_UNCOMPRESSED_BYTES=268435456   # 256 MB per Office package (per-part: WORKSPACE_MCP_MAX_OFFICE_XML_BYTES)
+
+# Original-file download links (Phase 6, §5.7): memory only, single use
+CN_DOWNLOAD_TTL_S=600
+CN_DOWNLOAD_MAX_TOTAL_BYTES=104857600        # 100 MB parked at most, all users
+CN_DOWNLOAD_MAX_PENDING_PER_USER=5
 ```
 
 Decision: keep upstream `search_gmail_messages` and `search_drive_files` only, so Claude can find a message/file and read its attachment within the same connector without juggling IDs across two connectors. Disable everything else from upstream Gmail/Drive (see above).
