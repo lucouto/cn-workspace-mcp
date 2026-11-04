@@ -59,7 +59,7 @@
       </ol>
       <div class="encart">
         <p>Les deux connecteurs apparaissent pour tous les membres ; chacun ne connecte que ceux dont il a besoin. Chaque compte Google connecté compte séparément dans la limite de 100 utilisateurs de l’application Google, et a son propre quota de pages OCR. Pour un troisième compte : <code>?account=3</code>, et ainsi de suite.</p>
-        <p><strong>Claude Code :</strong> le connecteur de l’organisation vers <code>/mcp</code> y apparaît automatiquement ; celui en <code>?account=2</code> n’est pas toujours relayé. Le membre l’ajoute alors lui-même : <code>claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"</code> puis <code>claude mcp login gws-2</code> (détail dans le <a href="/guide">guide</a>).</p>
+        <p><strong>Claude Code :</strong> un seul des deux connecteurs de l’organisation y est relayé (lequel n’est pas prévisible ; <code>whoami</code> le dit). Le membre ajoute l’autre lui-même : <code>claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"</code> ou <code>… gws-2 "…/mcp?account=2"</code>, puis <code>claude mcp login gws-1</code> / <code>gws-2</code> (détail dans le <a href="/guide">guide</a>).</p>
       </div>
     </section>
 
@@ -181,7 +181,7 @@
       </ol>
       <div class="encart">
         <p>Both connectors show for every member; each person connects only the ones they need. Each connected Google account counts separately toward the Google app’s 100-user limit and has its own OCR page quota. For a third account: <code>?account=3</code>, and so on.</p>
-        <p><strong>Claude Code:</strong> the organisation connector to <code>/mcp</code> shows up there automatically; the <code>?account=2</code> one isn’t always relayed. The member then adds it themselves: <code>claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"</code> then <code>claude mcp login gws-2</code> (details in the <a href="/guide">guide</a>).</p>
+        <p><strong>Claude Code:</strong> only one of the two organisation connectors is relayed there (which one is not predictable; <code>whoami</code> tells). The member adds the other one themselves: <code>claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"</code> or <code>… gws-2 "…/mcp?account=2"</code>, then <code>claude mcp login gws-1</code> / <code>gws-2</code> (details in the <a href="/guide">guide</a>).</p>
       </div>
     </section>
 

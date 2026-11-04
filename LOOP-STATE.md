@@ -12,7 +12,7 @@ Spec: `~/.claude/plans/plan-an-adaptation-of-cozy-tome.md` (approved 2026-10-30)
 | 4 | `gmail_download_attachment` (tools.py), `drive_download` (drive_tools.py) + hints + tests | done | links need `https://` external URL |
 | 5 | `whoami` connector slot + tests | done | optional `user_google_email` dropped: upstream already strips it under OAuth 2.1 |
 | 6 | Docs, /guide, /admin, /privacy, DEPLOY §5c + §6 rows 12–16, PLAN §5.7/§7, env example, CLAUDE.md, FORK_CHANGES | done | |
-| 7 | Reviewer agent, full suite, commit + push | done | 15 findings (1 HIGH), all fixed with regression tests; 2834 passed / 2 skipped, ruff clean. **Deploy only after Luciano's go** |
+| 7 | Reviewer agent, full suite, commit + push | done | 15 findings (1 HIGH), all fixed with regression tests; 2834 passed / 2 skipped, ruff clean. **Deployed 2026-11-04** (Coolify deployment finished; smoke: `/health` 200, `/mcp` 401, `/download/<unknown>` 404, HEAD 405, 5 scopes, block list applied, `whoami` via claude.ai shows `Connector slot: account=2`) |
 
 ### Phase 6 review fixes
 - HIGH: `curl -o` name could be a dotfile (`.zshrc`) or `-` → `safe_download_name` strips leading `.`/`-`, quotes, backslashes; browser `filename`/`filename*` use the same name.
@@ -24,8 +24,8 @@ Spec: `~/.claude/plans/plan-an-adaptation-of-cozy-tome.md` (approved 2026-10-30)
 - Verified by a local production-like run: `/mcp` 401 without token, `/download/<unknown>` 404, HEAD 405, 14 tools after the block list.
 
 ### Needs validation (Luciano)
-- Run `claude mcp add … gws-2 "…/mcp?account=2"` + `claude mcp login gws-2` (DEPLOY §5c). If Claude Code refuses the query URL → fallback = second Coolify app on `gws2.mcp.cheminneuf.community` (decision).
-- Acceptance tests DEPLOY §6 rows 12–16 after deploy.
+- Finding 2026-11-04: the connector Claude Code relays on Luciano's machine is the **`?account=2`** one (`claude.ai GWS mcp – community`, cheminneuf.community), not `/mcp`. Only one of the two org connectors is relayed. Docs now say "run `whoami`, add the other slot by hand". To test: `claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"` + `claude mcp login gws-1`, then check the relayed connector is still listed in `/mcp` (if it vanishes: add `gws-2` by hand too). Fallback if the query URL is ever refused: second Coolify app on `gws2.mcp.cheminneuf.community` (decision).
+- Acceptance tests DEPLOY §6 rows 12–16 (needs a fresh Claude session so the 14 tools load).
 
 ## Phase 4 — Google Cloud + Coolify deploy (code side done; account steps are Luciano's)
 
