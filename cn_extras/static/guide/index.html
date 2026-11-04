@@ -106,14 +106,12 @@
 
     <section>
       <span class="rubrique">Dans Claude Code (terminal)</span>
-      <p>Si vous utilisez Claude Code avec le même compte Claude, un seul de vos deux connecteurs apparaît tout seul (commande <code>/mcp</code>). Demandez <code>whoami</code> : la ligne <span class="libelle">Connector slot</span> dit lequel (<code>default</code> = premier compte, <code>account=2</code> = second). L’autre compte s’ajoute à la main, une fois pour toutes :</p>
-      <pre class="exemple"># si le connecteur relayé est account=2, ajoutez le premier compte :
-claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"
+      <p>Avec un seul compte Google, rien à faire : le connecteur apparaît tout seul dans Claude Code (commande <code>/mcp</code>). Avec deux comptes, ajoutez-les <strong>tous les deux</strong> à la main, une fois pour toutes (Claude Code n’en relaie qu’un, et l’ajout manuel le remplace) :</p>
+      <pre class="exemple">claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"
 claude mcp login gws-1
-# sinon, ajoutez le second :
 claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"
 claude mcp login gws-2</pre>
-      <p>Le navigateur s’ouvre : choisissez votre <strong>autre</strong> compte Google. Vérifiez avec <code>whoami</code> sur chaque serveur. Si le connecteur relayé disparaît après l’ajout, ajoutez les deux à la main (<code>gws-1</code> et <code>gws-2</code>). Pour vous déconnecter d’un seul : <code>claude mcp logout gws-1</code>.</p>
+      <p>À chaque <code>login</code>, le navigateur s’ouvre : choisissez le compte Google voulu (le premier, puis l’<strong>autre</strong>). Vérifiez avec <code>whoami</code> sur chaque serveur : la ligne <span class="libelle">Connector slot</span> et l’adresse indiquent lequel répond. Pour vous déconnecter d’un seul : <code>claude mcp logout gws-1</code>.</p>
     </section>
 
     <section>
@@ -230,14 +228,12 @@ claude mcp login gws-2</pre>
 
     <section>
       <span class="rubrique">In Claude Code (terminal)</span>
-      <p>If you use Claude Code with the same Claude account, only one of your two connectors shows up on its own (<code>/mcp</code> command). Ask <code>whoami</code>: the <span class="libelle">Connector slot</span> line tells which (<code>default</code> = first account, <code>account=2</code> = second). The other account is added by hand, once:</p>
-      <pre class="exemple"># if the relayed connector is account=2, add the first account:
-claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"
+      <p>With a single Google account there is nothing to do: the connector shows up on its own in Claude Code (<code>/mcp</code> command). With two accounts, add <strong>both</strong> by hand, once (Claude Code relays only one of them, and a hand-added server replaces it):</p>
+      <pre class="exemple">claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"
 claude mcp login gws-1
-# otherwise add the second one:
 claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"
 claude mcp login gws-2</pre>
-      <p>The browser opens: pick your <strong>other</strong> Google account. Check with <code>whoami</code> on each server. If the relayed connector disappears after the add, add both by hand (<code>gws-1</code> and <code>gws-2</code>). To sign out of one only: <code>claude mcp logout gws-1</code>.</p>
+      <p>At each <code>login</code> the browser opens: pick the Google account you want (the first, then the <strong>other</strong> one). Check with <code>whoami</code> on each server: the <span class="libelle">Connector slot</span> line and the address tell which one answered. To sign out of one only: <code>claude mcp logout gws-1</code>.</p>
     </section>
 
     <section>

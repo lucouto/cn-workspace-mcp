@@ -96,19 +96,19 @@ Send them **https://gws.mcp.cheminneuf.community/guide** (FR/EN, CCN charte): co
 
 ## 5c. Claude Code
 
-When you are logged in with the same claude.ai account, Claude Code relays **only one** of the two organisation connectors (`/mcp` lists it as `claude.ai GWS mcp – …`); which one is not predictable (observed 2026-11-04 on Luciano's machine: the `?account=2` one). Run `whoami` on it: the `Connector slot` line says which slot you got. Add the other one by hand, once:
+Claude Code relays only one of the two organisation connectors (`/mcp` lists it as `claude.ai GWS mcp – …`), and a hand-added server at the same host and path hides it, query string or not (both observed 2026-11-04). So in Claude Code add **both** accounts by hand, once, and ignore the relayed one:
 
 ```bash
-# relayed connector is account=2 → add the first account:
 claude mcp add --transport http --scope user gws-1 "https://gws.mcp.cheminneuf.community/mcp"
-claude mcp login gws-1          # choose the OTHER Google account in the browser
-# relayed connector is the default (/mcp) → add the second one instead:
+claude mcp login gws-1          # first Google account in the browser
 claude mcp add --transport http --scope user gws-2 "https://gws.mcp.cheminneuf.community/mcp?account=2"
-claude mcp login gws-2
-claude mcp logout gws-1         # later: sign out of that one only
+claude mcp login gws-2          # the OTHER Google account
+claude mcp logout gws-1         # later: sign out of one only
 ```
 
-Facts (code.claude.com/docs/en/mcp, 2026-10-29): Claude Code treats a different query string as a distinct server; its OAuth callback is `http://localhost:<random port>/callback` (allowed in `WORKSPACE_MCP_ALLOWED_CLIENT_REDIRECT_URIS`; `--callback-port` pins the port); a user-added server at the same URL hides the relayed connector, and Claude Code may compare URLs without the query: if the relayed connector disappears after `claude mcp add`, add both by hand (`gws-1` on `/mcp`, `gws-2` on `?account=2`) and the relay no longer matters. Under OAuth 2.1 no tool asks for `user_google_email` (the server fills it from the sign-in); if a client shows that parameter, it is talking to a dev/stdio server. `whoami` prints `Connector slot: account=2` so Claude can tell the two servers apart. The server accepts any `?account=N` (FastMCP strips the query when matching the OAuth `resource`). Fallback if Claude Code ever refuses the query URL: a second Coolify app of the same image on `gws2.mcp.cheminneuf.community` (own `/data`, own redirect URI on the Google client).
+`whoami` on each shows `Connector slot: default (/mcp)` / `account=2` and the address. With a single Google account the relayed connector is enough; add nothing.
+
+Facts (code.claude.com/docs/en/mcp, 2026-10-29): Claude Code treats a different query string as a distinct server; its OAuth callback is `http://localhost:<random port>/callback` (allowed in `WORKSPACE_MCP_ALLOWED_CLIENT_REDIRECT_URIS`; `--callback-port` pins the port); a user-added server at the same host and path hides the relayed connector even when their query strings differ (seen 2026-11-04: adding `gws-1` on `/mcp` removed the relayed `?account=2` connector from `claude mcp list`), hence "add both by hand". Under OAuth 2.1 no tool asks for `user_google_email` (the server fills it from the sign-in); if a client shows that parameter, it is talking to a dev/stdio server. `whoami` prints `Connector slot: account=2` so Claude can tell the two servers apart. The server accepts any `?account=N` (FastMCP strips the query when matching the OAuth `resource`). Fallback if Claude Code ever refuses the query URL: a second Coolify app of the same image on `gws2.mcp.cheminneuf.community` (own `/data`, own redirect URI on the Google client).
 
 ## 6. Acceptance tests (PLAN §9) [You, 30 min]
 
