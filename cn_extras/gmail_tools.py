@@ -35,9 +35,6 @@ _READ_ONLY = ToolAnnotations(
 
 MAX_DRAFTS = 100
 MAX_LABEL_COUNTS = 200
-_DRAFT_CONCURRENCY = 5
-
-
 async def _call(request):
     return await asyncio.to_thread(request.execute)
 
@@ -259,18 +256,22 @@ async def gmail_list_drafts(
         params["q"] = query
     listing = await _call(service.users().drafts().list(**params))
     drafts = listing.get("drafts") or []
-    semaphore = asyncio.Semaphore(_DRAFT_CONCURRENCY)
 
+    # Sequential on purpose: the googleapiclient service shares one httplib2
+    # transport, which is not thread-safe, so concurrent to_thread calls on
+    # it fail intermittently (seen in production as "(details unavailable)").
     async def detail(draft: dict) -> str:
         draft_id = str(draft.get("id") or "?")
         try:
-            async with semaphore:
-                data = await _call(
-                    service.users()
-                    .drafts()
-                    .get(userId="me", id=draft_id, format="metadata")
-                )
-        except Exception:  # noqa: BLE001 — one unreadable draft shouldn't hide the rest
+            data = await _call(
+                service.users()
+                .drafts()
+                .get(userId="me", id=draft_id, format="metadata")
+            )
+        except Exception as exc:  # noqa: BLE001 — one unreadable draft shouldn't hide the rest
+            logger.warning(
+                "[gmail_list_drafts] draft detail failed: %s", type(exc).__name__
+            )
             return f"  - draft_id: {clean_label(draft_id)} | (details unavailable)"
         message = data.get("message") or {}
         payload = message.get("payload") or {}
@@ -282,7 +283,7 @@ async def gmail_list_drafts(
             f" | date: {clean_label(get_header(payload, 'Date')) or '?'}"
         )
 
-    rows = list(await asyncio.gather(*(detail(d) for d in drafts))) or ["  (no drafts)"]
+    rows = [await detail(d) for d in drafts] or ["  (no drafts)"]
     lines = [
         f"Drafts ({len(drafts)} shown):",
         wrap_untrusted("\n".join(rows), f"drafts of {user_google_email}", kind="gmail"),

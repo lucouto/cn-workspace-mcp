@@ -197,12 +197,15 @@ class TestDrafts:
         svc.users().drafts().list.assert_called_with(userId="me", maxResults=20, pageToken="P", q="budget")
 
     @async_test
-    async def test_unreadable_draft_does_not_hide_the_rest(self):
+    async def test_unreadable_draft_does_not_hide_the_rest(self, caplog):
+        caplog.set_level(logging.WARNING)
         drafts = {"drafts": [{"id": "r-1"}, {"id": "r-2"}]}
         svc = _service(drafts=drafts)
-        svc.users().drafts().get().execute.side_effect = [RuntimeError("gone"), fx.gmail_draft("r-2")]
+        svc.users().drafts().get().execute.side_effect = [RuntimeError("gone secret"), fx.gmail_draft("r-2")]
         out = await list_drafts(svc, "u@x.org")
         assert "draft_id: r-1 | (details unavailable)" in out and "draft_id: r-2 | message_id" in out
+        logged = " ".join(r.getMessage() for r in caplog.records)
+        assert "draft detail failed: RuntimeError" in logged and "secret" not in logged
 
     @async_test
     async def test_read_draft(self):
