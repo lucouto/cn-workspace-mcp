@@ -9,10 +9,18 @@ Decision (Luciano, 2026-11-27): drafts only, never send, separate app for his ow
 | 1 | `cn_extras/drafts.py` (`CN_GMAIL_DRAFTS`, `gmail_create_draft`, guards, guard middleware) + `tests/cn_extras/test_drafts.py` | done | 35 tests incl. 2 cold starts; full suite 2869 passed |
 | 2 | Codex read-only review | done | 13 findings: 9 fixed (see PLAN §5.8), 3 accepted risks, 1 (separate OAuth client) moved to deploy |
 | 3 | Docs: PLAN §1/§5.8, DEPLOY §9, `deploy/coolify-drafts.env.example`, CLAUDE.md exception, FORK_CHANGES helper list, /privacy v1.3 | done | |
-| 4 | Branch `cn/drafts` committed locally | done | not pushed |
-| 5 | Push + merge into `cn/main`, redeploy shared app (privacy page only; tools/scopes unchanged) | **[Luciano go]** | |
-| 6 | DNS `gws-drafts.mcp`, GCP new OAuth client + `gmail.compose` on consent screen, Coolify app + volume + env, secrets, deploy, smoke | **[Luciano go / GCP console + secrets by Luciano]** | DEPLOY §9.1–9.6 |
-| 7 | Claude Code `gws-d1/2/3` + acceptance (new draft, reply draft, nothing sent) | todo | DEPLOY §9.7–9.8 |
+| 4 | Branch `cn/drafts` pushed, fast-forwarded into `cn/main` (e93b6ff) | done | |
+| 5 | Shared app redeployed | done 2026-11-27 | `/health` 200, `/mcp` POST 401, still 5 scopes, /privacy v1.3 |
+| 6 | Drafts app: DNS, GCP client + scope, Coolify app + volume + env, secrets, deploy, smoke | done 2026-11-27 | facts below; `/health` 200, `/mcp` POST 401, 6 scopes; log: `gmail_create_draft` registered, `draft_gmail_message` + `send_gmail_message` blocked, no removal failure |
+| 7 | Claude Code `gws-d1/2/3` + acceptance | `gws-d3` done; `gws-d1`/`gws-d2` added, sign-in pending (Luciano) | `gws-d3` whoami → contact@wyd2027.org, 6 scopes incl. gmail.compose. New draft → To/Subject right, "new e-mail". Reply draft in a thread whose last message was sent by contact@ → threaded in the same thread, To = that message's recipient, "confirm recipients" note shown. Sent folder unchanged (5 today before and after). Test drafts left for Luciano to delete |
+
+### Drafts app facts (2026-11-27)
+- URL `https://gws-drafts.mcp.cheminneuf.community` (DNS: A `gws-drafts.mcp` → `52.167.168.48`, TTL 300, zone `cheminneuf.community`, RG `nextcloud`, sub "CCN PT").
+- Coolify (now 4.7.9) app `cn-workspace-mcp-drafts` uuid **`0zxjchnoct7vm3a2jgcbkvf7`**, branch `cn/main`, `/Dockerfile.cn`, port 8000, health `/health`, 1g; volume `/data` (storage `gov66z9umoc29qof3wrohm1k`). No OCR (`CN_DI_ENABLED` default false).
+- Own OAuth client `385359822646-i31ornbvc36c9qe6dun67h3qjtpctphj.apps.googleusercontent.com` (project `cn-workspace-mcp`); consent screen Data access now also lists `gmail.compose` ("Email productivity", justification filled; no verification submitted).
+- Allowlist: `CN_ALLOWED_EMAILS` = luciano.couto@chemin-neuf.org, luciano.couto@cheminneuf.community, contact@wyd2027.org; no domains.
+- Secrets pushed by Luciano with `APP_UUID=0zxjchnoct7vm3a2jgcbkvf7 ENV_FILE=…/coolify-cn-workspace-mcp-drafts.env set-coolify-secrets.sh <json>`; private copy `~/Projets_apps_github/mcp_google/coolify-cn-workspace-mcp-drafts.env` (600). Client JSON deleted from Downloads.
+- Claude Code (user scope, this Mac): `gws-d1` `/mcp`, `gws-d2` `?account=2`, `gws-d3` `?account=3`.
 
 ## Phase 6 — full Gmail read, original-file downloads, two accounts in Claude Code (2026-10-30)
 
