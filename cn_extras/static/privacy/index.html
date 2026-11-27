@@ -19,7 +19,7 @@
 </header>
 <main class="page">
   <p class="chapeau">Ce connecteur permet à Claude, l’assistant d’IA utilisé par la Communauté, de lire à votre demande vos pièces jointes Gmail et vos fichiers Google Drive. Cette page complète, pour ce seul service, la <a href="https://dam.chemin-neuf.net/wp-content/uploads/2020/09/politique_confidentialite_ccn_fr.pdf">politique de confidentialité et de protection des données de la Communauté du Chemin Neuf</a>.</p>
-  <p class="meta">Version 1.2 · 27 septembre 2026</p>
+  <p class="meta">Version 1.3 · 27 novembre 2026</p>
 
   <nav class="langues" aria-label="Langue"><a href="#fr" hreflang="fr">Français</a><a href="#en" hreflang="en">English</a></nav>
 
@@ -34,6 +34,7 @@
       <ul>
         <li>Lecture seule de Gmail (<code>gmail.readonly</code>) et de Google Drive (<code>drive.readonly</code>), ainsi que votre adresse e-mail et votre nom.</li>
         <li>Le connecteur ne peut ni envoyer, ni modifier, ni supprimer quoi que ce soit.</li>
+        <li>Seule exception : une instance séparée, réservée à l’administrateur (<code>gws-drafts.mcp.cheminneuf.community</code>), peut aussi <strong>créer des brouillons</strong> Gmail (<code>gmail.compose</code>). Elle n’envoie jamais rien : chaque brouillon est relu et envoyé depuis Gmail par la personne elle-même. Elle ne modifie ni ne supprime aucun message.</li>
         <li>Il ne lit que ce que vous demandez à Claude de lire.</li>
       </ul>
     </section>
@@ -96,6 +97,7 @@
       <ul>
         <li>Read-only Gmail (<code>gmail.readonly</code>) and Google Drive (<code>drive.readonly</code>), plus your e-mail address and name.</li>
         <li>The connector cannot send, change or delete anything.</li>
+        <li>Only exception: a separate instance, reserved for the administrator (<code>gws-drafts.mcp.cheminneuf.community</code>), can also <strong>create Gmail drafts</strong> (<code>gmail.compose</code>). It never sends anything: each draft is reviewed and sent from Gmail by the person themselves. It does not change or delete any message.</li>
         <li>It only reads what you ask Claude to read.</li>
       </ul>
     </section>

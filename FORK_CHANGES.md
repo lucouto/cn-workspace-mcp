@@ -90,6 +90,9 @@ Everything else (extraction, DI, heuristics, quota, middleware) stays inside `cn
 - Phase 6 relies on FastMCP appending `custom_route`s **outside** `RequireAuthMiddleware` (`fastmcp/server/http.py:611-636` at 3.4.7): `/download/{token}` (like `/privacy`) must stay reachable without a bearer token. Re-check at every FastMCP upgrade (`tests/cn_extras/test_handoff.py::TestRoute` fails if it isn't).
 - Starlette answers HEAD on GET routes; `/download/{token}` refuses HEAD explicitly so a probe can't consume a link.
 
+### Upstream code reused by `gmail_create_draft` (check at rebase)
+`gmail.gmail_tools`: `_prepare_gmail_message`, `_fetch_thread_reply_context`, `_append_signature_to_body`, `_build_quoted_reply_body`; `gmail.gmail_helpers`: `_derive_reply_headers`, `_get_send_as_identity_and_signature`, `html_newlines_to_br`; `auth.scopes.TOOL_READONLY_SCOPES_MAP` (a `cn` entry is added at startup when `CN_GMAIL_DRAFTS=true`); `core.tool_registry.set_disabled_tools`. Phase 7 edited no upstream file. `tests/cn_extras/test_drafts.py` covers the reply logic, so a changed helper fails there.
+
 ### Upstream code reused by `drive_read` (check at rebase)
 `gdrive.drive_helpers.resolve_drive_item` (shortcuts, shared drives), `core.file_limits.download_media_bytes` (streaming cap), `core.file_limits.FileTooLargeError`, `core.utils.extract_office_xml_text` (DOCX only now). No upstream file was edited in Phase 2 beyond `pyproject.toml`/`uv.lock`.
 

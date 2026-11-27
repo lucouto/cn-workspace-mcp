@@ -8,6 +8,7 @@ Fork of `taylorwilsdon/google_workspace_mcp` (base tag v1.28.0) for the Chemin N
 ## Rules
 - New code goes in `cn_extras/`. Any edit to an upstream file must be justified and logged in `FORK_CHANGES.md` §3. Target: the 4 touch points in §2 there.
 - Read-only: never add a tool or scope that writes to Gmail or Drive. Scopes stay exactly `openid`, `userinfo.email`, `userinfo.profile`, `gmail.readonly`, `drive.readonly`.
+  - Only exception (Luciano, 2026-11-27): `CN_GMAIL_DRAFTS=true` on the separate private drafts app adds `gmail.compose` and `gmail_create_draft` (PLAN §5.8). Never a send tool, never attachments, never on the shared app.
 - `WORKSPACE_MCP_STATELESS_MODE=true` always. Without it, upstream persists Google credentials in plain JSON (FORK_CHANGES §1.3).
 - Never log email content, subjects, attachment content, or tokens.
 - Attachment bytes are never written to disk or Blob. Every Document Intelligence call is followed by `delete_analyze_result` in a `finally` block. The only place bytes outlive a request is `cn_extras/handoff.py` (download links): process memory, single use, at most `CN_DOWNLOAD_TTL_S` seconds, bounded by the caps there.

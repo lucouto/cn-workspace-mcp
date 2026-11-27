@@ -24,6 +24,8 @@ Out of scope (the official connectors already cover it, or it adds risk):
 - Sending email, drafts, labels, calendar writes, Drive writes.
 - Anything requiring `gmail.modify`, `gmail.send`, `drive` (full) scopes.
 
+Exception (decided by Luciano 2026-11-27): a **separate, private drafts app** (§5.8) adds `gmail.compose` and one tool that creates drafts. It never sends; the default deployment stays exactly as described here.
+
 Principle: **read-only, minimal scopes, minimal tools.** Every scope we add makes the conversation with Workspace admins harder and increases the blast radius if the server is compromised.
 
 ---
@@ -270,6 +272,19 @@ Decisions (Luciano, 2026-10-29): read messages, threads, drafts, labels, filters
 - **Threat notes.** Whoever holds the URL within the TTL gets the file once: same class as upstream's `/attachments/{id}` (1 h, multi-use), tightened. No IP binding (with claude.ai the MCP call comes from Anthropic's servers and the `curl` from the user's machine). Memory bounded by the three caps.
 - **Two accounts in Claude Code**: no server change needed (Claude Code treats a different query string as a distinct server; FastMCP strips the query when matching the OAuth `resource`; the loopback callback is allowed). `whoami` prints `Connector slot: account=N`. Observed after the 2026-11-04 deploy: Claude Code relays only one of the two org connectors (on Luciano's machine the `?account=2` one, shown as `claude.ai GWS mcp – community`); the other is added by hand (DEPLOY §5c). Upstream already removes `user_google_email` from tool schemas under OAuth 2.1 (`auth/service_decorator.py` `_user_email_is_managed`), so no shim. Commands in `docs/DEPLOY.md` §5c and `/guide`.
 - **Not done**: raw `.eml` export, inline base64, more extractors, > 25 MB (not requested).
+
+### 5.8 Phase 7 — private drafts app (as built, 2026-11-27)
+
+Decision (Luciano, 2026-11-27): let Claude **write Gmail drafts, never send**, on a **separate Coolify app** reserved for Luciano's own accounts. The shared app is unchanged (5 scopes, 14 tools).
+
+- **Switch:** `CN_GMAIL_DRAFTS=true` (default off; any other value than true/false refuses to start). Set only on the drafts app.
+- **`cn_extras/drafts.py`** → `gmail_create_draft(subject, body, to, cc, bcc, body_format, thread_id, include_signature, quote_original)`. New e-mail needs `to`; a reply takes `thread_id`, joins the conversation (threadId + In-Reply-To/References) and, if `to`/`subject` are empty, answers the last message's Reply-To/From with its subject (its To when the last message is the user's own). Default Send-As identity and Gmail signature. No attachments, no alias. Result: draft id, Gmail drafts link; recipients and subject inside `[Gmail data …]` markers (they can come from the e-mail being answered).
+- **Startup guards** (`register()`, called from `cn_extras/tools.py`): refuses to start unless read-only mode is on (so upstream send/modify/labels tools stay filtered out); adds `gmail.compose` to the `cn` read-only scope set; puts `draft_gmail_message` and `send_gmail_message` on the block list. Upstream `draft_gmail_message` is never exposed: its `attachments` accept a server file `path` or any `url`, so a prompt-injected e-mail could make it attach server secrets.
+- **Scopes requested on that app:** the 5 of §6 + `gmail.compose`. `gmail.compose` technically also allows sending (`drafts.send`), but the Google token never leaves the server and no registered tool sends. Verified 2026-11-27 by a local start: 15 tools (the 14 + `gmail_create_draft`), 6 scopes advertised; flag off → 14 tools, 5 scopes.
+- **Prompt injection:** the tool description tells Claude to write only what the user asked; the human review before sending in Gmail is the real safeguard.
+- **Hardening after review (Codex, 2026-11-27):** flag accepts only `true`/`false`; the drafts app refuses to start with `CN_ALLOWED_DOMAINS(_WITHOUT_HD)` set or `CN_ALLOWED_EMAILS` empty (named accounts only); `DraftsGuardMiddleware` hides and refuses the blocked upstream tools even if their removal failed (`filter_server_tools` only warns); `to`/`cc`/`bcc` validated (no line breaks, real addresses), subject line breaks flattened; a reply whose thread can't be read creates nothing (no silent standalone e-mail); `drafts.create` is not retried (a lost response would duplicate the draft) and its errors are generic (Gmail can echo the input); the result reports the thread Gmail actually used and flags recipients taken from the answered e-mail; own OAuth client (revocation is per client). Cold-start tests boot the real start-up sequence in both modes (14 tools / 5 scopes vs. 15 / 6).
+- **Accepted risks:** "last message is the user's own" is decided on the From header, which a spoofed e-mail could fake (it would make the reply go to that e-mail's To list); the recipients are shown and the human reviews before sending. `search_gmail_messages(include_headers=True)` prints Subject/From outside markers (upstream, pre-existing on the shared app too). The `/privacy` page is the same on both apps and mentions the drafts instance (one consent screen per GCP project).
+- **Deployment:** DEPLOY §9.
 
 ### Untrusted content marker
 

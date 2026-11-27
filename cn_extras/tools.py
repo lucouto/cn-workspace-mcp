@@ -422,6 +422,10 @@ import cn_extras.drive_tools  # noqa: E402,F401
 import cn_extras.gmail_tools  # noqa: E402,F401  (messages, threads, drafts, labels, filters)
 import cn_extras.handoff  # noqa: E402,F401  (public /download/{token} route)
 import cn_extras.privacy  # noqa: E402,F401  (public /privacy page)
+from cn_extras import drafts as _drafts  # noqa: E402
+
+# Opt-in (CN_GMAIL_DRAFTS=true, drafts deployment only): gmail_create_draft + gmail.compose.
+_drafts.register()
 from cn_extras.auth_provider import register_middleware  # noqa: E402
 
 # Also register the allowlist here, not only when the OAuth provider is built:

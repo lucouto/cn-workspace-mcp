@@ -157,3 +157,19 @@ Test with one account per domain **before** announcing to the Team.
 - **Rollback:** redeploy the previous commit in Coolify; sessions survive (volume).
 - **Upstream updates:** rebase on a new upstream tag, then `uv lock`, run the tests, redeploy. Check the "Private FastMCP internals" list in FORK_CHANGES.md.
 - **OCR (scanned PDFs):** dedicated Azure Document Intelligence resource `cn-workspace-mcp-di` (RG `CCN-AI`, **France Central**, S0, pay per page). `~/Projets_apps_github/mcp_google/set-coolify-di.sh` reads the key from Azure and sets `CN_DI_ENABLED=true`, `CN_DI_ENDPOINT`, `CN_DI_KEY` in Coolify; then redeploy. Keep the resource in an EU region: the privacy page says "EU region". Rotate the key: `az cognitiveservices account keys regenerate -n cn-workspace-mcp-di -g CCN-AI --key-name key1`, rerun the script, redeploy.
+
+## 9. Private drafts app (`gws-drafts`, PLAN §5.8)
+
+A second Coolify app from the same repo and branch, for Luciano's own accounts only. Same image; the only difference is `CN_GMAIL_DRAFTS=true` (adds `gmail.compose` and `gmail_create_draft`; never sends). The shared app is untouched.
+
+1. **DNS:** Azure DNS zone `cheminneuf.community` (RG `nextcloud`): A `gws-drafts.mcp` → same IP as `gws.mcp`, TTL 300.
+2. **Google Cloud** (same project, **new OAuth client**):
+   - **Data access** → add `.../auth/gmail.compose` (6th scope; the shared app keeps requesting only its 5).
+   - **Clients** → *Create client* → Web application "cn-workspace-mcp drafts", redirect URI `https://gws-drafts.mcp.cheminneuf.community/oauth2callback`. Download its JSON. A separate client matters: Google revokes per client, so a refused sign-in or an `admin purge` on the drafts app (both revoke the grant) can never sign the same account out of the shared app.
+3. **Coolify:** new application, same settings as §3 (repo, branch `cn/main`, `/Dockerfile.cn`, port 8000, health `/health`, memory 1g), domain `https://gws-drafts.mcp.cheminneuf.community`, **its own `/data` volume**. Environment: `deploy/coolify-drafts.env.example`.
+4. **Secrets:** a **new** signing key for this app (never reuse the shared app's) and the new client's secret: `APP_UUID=<new uuid> ENV_FILE=~/Projets_apps_github/mcp_google/coolify-cn-workspace-mcp-drafts.env ~/Projets_apps_github/mcp_google/set-coolify-secrets.sh <new client JSON>` (it refuses a JSON whose client ID differs from the env file's).
+5. **Workspace admin:** where a domain restricts third-party apps to *Specific* scopes, `gmail.compose` must be granted too, or sign-in fails with `admin_policy_enforced`.
+6. **Smoke:** `/health` 200, `/mcp` 401, `/.well-known/oauth-protected-resource/mcp` lists 6 scopes including `gmail.compose`; the shared app still lists 5.
+7. **Claude Code:** one server per account, all on the drafts host (Claude Code ignores the query when matching, so add them by hand, §5c):
+   `claude mcp add --transport http gws-d1 https://gws-drafts.mcp.cheminneuf.community/mcp`, `gws-d2 …/mcp?account=2`, `gws-d3 …/mcp?account=3`, then `claude mcp login <name>` for each and check `whoami`.
+8. **Acceptance:** `whoami` shows `gmail.compose`; a new draft and a reply draft appear in Gmail → Drafts with the right recipients, subject and thread; nothing is sent (Sent folder unchanged).

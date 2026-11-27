@@ -1,5 +1,19 @@
 # LOOP-STATE
 
+## Phase 7 — private drafts app `gws-drafts` (2026-11-27)
+
+Decision (Luciano, 2026-11-27): drafts only, never send, separate app for his own accounts. As built: `docs/PLAN.md` §5.8; deploy: `docs/DEPLOY.md` §9. Verify: `uv run pytest -q` + `uv run ruff check .`.
+
+| # | Task | Status | Notes |
+|---|---|---|---|
+| 1 | `cn_extras/drafts.py` (`CN_GMAIL_DRAFTS`, `gmail_create_draft`, guards, guard middleware) + `tests/cn_extras/test_drafts.py` | done | 35 tests incl. 2 cold starts; full suite 2869 passed |
+| 2 | Codex read-only review | done | 13 findings: 9 fixed (see PLAN §5.8), 3 accepted risks, 1 (separate OAuth client) moved to deploy |
+| 3 | Docs: PLAN §1/§5.8, DEPLOY §9, `deploy/coolify-drafts.env.example`, CLAUDE.md exception, FORK_CHANGES helper list, /privacy v1.3 | done | |
+| 4 | Branch `cn/drafts` committed locally | done | not pushed |
+| 5 | Push + merge into `cn/main`, redeploy shared app (privacy page only; tools/scopes unchanged) | **[Luciano go]** | |
+| 6 | DNS `gws-drafts.mcp`, GCP new OAuth client + `gmail.compose` on consent screen, Coolify app + volume + env, secrets, deploy, smoke | **[Luciano go / GCP console + secrets by Luciano]** | DEPLOY §9.1–9.6 |
+| 7 | Claude Code `gws-d1/2/3` + acceptance (new draft, reply draft, nothing sent) | todo | DEPLOY §9.7–9.8 |
+
 ## Phase 6 — full Gmail read, original-file downloads, two accounts in Claude Code (2026-10-30)
 
 Spec: `~/.claude/plans/plan-an-adaptation-of-cozy-tome.md` (approved 2026-10-30) → as-built `docs/PLAN.md` §5.7. Verify: `uv run pytest -q` + `uv run ruff check .` + reviewer agent.
